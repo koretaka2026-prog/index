@@ -2,578 +2,1761 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>リバーシ</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>白黒反転石 — 和室対局</title>
 <style>
-body{
-    margin:0;
-    padding:20px;
-    background:#1f2937;
-    color:white;
-    font-family:sans-serif;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    box-sizing:border-box;
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #1e293b;
+  --ink-muted: #64748b;
+  --border: #e2e8f0;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --board-bg: #2e7d52;
+  --board-border: #1e5638;
 }
 
-h1{
-    margin-top:0;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-#settings{
-    background:#374151;
-    padding:15px;
-    border-radius:12px;
-    display:flex;
-    flex-wrap:wrap;
-    gap:15px;
-    justify-content:center;
-    margin-bottom:15px;
-    max-width:800px;
+html, body {
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
 
-#settings label{
-    display:flex;
-    flex-direction:column;
-    gap:5px;
-    font-size:14px;
+/* ---- スタートメニュー ---- */
+.start-menu {
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
 }
 
-select,button{
-    padding:8px;
-    border-radius:8px;
-    border:none;
-    font-size:14px;
+.menu-card {
+  width: min(100%, 380px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
 }
 
-button{
-    cursor:pointer;
-    background:#2563eb;
-    color:white;
+.menu-title {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  margin-bottom: 24px;
+  color: var(--ink);
 }
 
-#info{
-    margin:15px 0;
-    text-align:center;
-    font-size:18px;
-    line-height:1.6;
+.menu-field {
+  margin-bottom: 16px;
 }
 
-#board{
-    width:min(90vw, 600px);
-    aspect-ratio:1;
-    display:grid;
-    grid-template-columns:repeat(8,1fr);
-    border:4px solid #14532d;
-    background:#2e7d32;
-    touch-action:manipulation;
+.menu-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
 }
 
-.cell{
-    border:1px solid rgba(0,0,0,.3);
-    position:relative;
+select, button {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
 }
 
-.cell.can::after{
-    content:"";
-    width:18%;
-    height:18%;
-    border-radius:50%;
-    background:rgba(255,255,0,0.7);
-    position:absolute;
-    left:50%;
-    top:50%;
-    transform:translate(-50%,-50%);
+select {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
 }
 
-.stone{
-    position:absolute;
-    width:80%;
-    height:80%;
-    left:10%;
-    top:10%;
-    border-radius:50%;
-    box-shadow:0 2px 5px rgba(0,0,0,.5);
+select:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
-.black{
-    background:#111;
+button {
+  padding: 10px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
 }
 
-.white{
-    background:#f5f5f5;
+button:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
 }
 
-#controls{
-    margin-top:15px;
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.start-button {
+  width: 100%;
+  margin-top: 8px;
+  padding: 13px;
+  font-size: 15px;
+}
+
+.menu-hidden {
+  display: none !important;
+}
+
+/* ---- ゲーム画面（1画面フィット） ---- */
+#gameScreen {
+  height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: clamp(8px, 2dvh, 16px) 12px;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(6px, 1.2dvh, 12px);
+}
+
+/* 上部：モード・難易度と状況 */
+.top-bar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.top-selects {
+  display: flex;
+  gap: 6px;
+}
+
+.top-selects select {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.message {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* スコア＆優勢度バー */
+.status-box {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.players {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.player {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  border: 1.5px solid transparent;
+}
+
+.player.active {
+  color: var(--ink);
+  background: #f1f5f9;
+  border-color: var(--accent);
+}
+
+.disc-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.disc-icon.black { background: #1e293b; }
+.disc-icon.white { background: #ffffff; border: 1px solid #94a3b8; }
+
+.advantage-track {
+  width: 100%;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+}
+
+.advantage-black {
+  width: 50%;
+  height: 100%;
+  background: #1e293b;
+  transition: width 0.25s ease;
+}
+
+.advantage-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+/* 盤面：高さと幅の小さい方に合わせて自動縮小 */
+.board-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board {
+  width: min(92vw, 58dvh, 440px);
+  height: min(92vw, 58dvh, 440px);
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  gap: 2px;
+  padding: 6px;
+  background: var(--board-border);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.cell {
+  position: relative;
+  background: var(--board-bg);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  perspective: 400px;
+}
+
+.cell:active {
+  filter: brightness(1.08);
+}
+
+/* 石（シンプルで視認性の高いデザイン） */
+.stone {
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+}
+
+.stone.black {
+  background: #18181b;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.stone.white {
+  background: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.stone.drop {
+  animation: drop 0.25s ease-out both;
+}
+
+@keyframes drop {
+  0% { transform: scale(1.25); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.coin {
+  position: relative;
+  width: 82%;
+  height: 82%;
+  transform-style: preserve-3d;
+  animation: coinflip 0.45s ease-in-out both;
+}
+
+.coin .stone {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.coin .back {
+  transform: rotateY(180deg);
+}
+
+@keyframes coinflip {
+  0% { transform: rotateY(0); }
+  100% { transform: rotateY(180deg); }
+}
+
+/* 最後に置いた位置の印 */
+.cell.last::before {
+  content: "";
+  position: absolute;
+  width: 24%;
+  height: 24%;
+  border-radius: 50%;
+  background: #ef4444;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 置ける場所のヒント */
+.hint::after {
+  content: "";
+  width: 24%;
+  height: 24%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* 下部：操作ボタン */
+.bottom-controls {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.bottom-controls button {
+  padding: 10px 8px;
+  font-size: 13px;
+}
+
+/* ---- 和室・銘木の意匠 ---- */
+:root {
+  --bg: #171512; --surface: rgba(35,31,26,.94); --ink: #f2e9d8;
+  --ink-muted: #b6a98f; --border: rgba(194,160,99,.34);
+  --accent: #c7a66a; --accent-hover: #dfc18a;
+  --board-bg: #54805c; --board-border: #5b3927;
+}
+html, body { color:var(--ink); background:#171512; font-family:"Yu Mincho","Hiragino Mincho ProN", "Noto Serif JP",serif; }
+body { position:relative; isolation:isolate; }
+body::before { content:""; position:fixed; inset:0; z-index:-2; background:
+ radial-gradient(ellipse at 50% 45%,rgba(94,71,43,.2),transparent 54%),
+ repeating-linear-gradient(90deg,transparent 0 86px,rgba(229,210,164,.035) 87px 89px,transparent 90px 176px),
+ linear-gradient(180deg,#242019 0%,#171512 68%,#211b15 100%); }
+body::after { content:""; position:fixed; inset:12px; z-index:-1; pointer-events:none; border:1px solid rgba(196,162,103,.16); box-shadow:inset 0 0 100px rgba(0,0,0,.25); }
+.start-menu { background:radial-gradient(ellipse at center,rgba(123,93,53,.12),transparent 62%); }
+.menu-card,.status-box { color:var(--ink); background:linear-gradient(145deg,rgba(48,42,34,.97),rgba(29,26,22,.97)); border:1px solid var(--border); border-radius:4px; box-shadow:0 18px 55px rgba(0,0,0,.42),inset 0 1px rgba(255,245,220,.05); }
+.menu-card { position:relative; width:min(100%,410px); padding:35px 30px 30px; }
+.menu-card::before,.status-box::before { content:""; position:absolute; left:14px; right:14px; top:7px; height:1px; background:linear-gradient(90deg,transparent,rgba(210,180,120,.38),transparent); }
+.brand-kicker { text-align:center; color:#c7a66a; letter-spacing:.48em; font-size:11px; margin-bottom:9px; }
+.menu-title { color:#f0e2c6; font-family:"Yu Mincho","Noto Serif JP",serif; font-weight:500; letter-spacing:.22em; font-size:clamp(27px,7vw,34px); margin-bottom:27px; text-shadow:0 2px 14px rgba(0,0,0,.55); }
+.brand-subtitle { text-align:center; color:#ad9f85; font-size:12px; letter-spacing:.08em; margin-bottom:27px; }
+.menu-field label { color:#c8b99d; letter-spacing:.08em; }
+select,button { color:var(--ink); border-color:rgba(196,162,103,.27); border-radius:3px; }
+select { background:#25221d; }
+select:focus { border-color:var(--accent); }
+button { background:#302b23; }
+button:hover:not(:disabled) { background:#3b3429; border-color:var(--accent); }
+button.primary { background:linear-gradient(135deg,#b89252,#8c6938); color:#17130e; border-color:#d2b376; }
+button.primary:hover:not(:disabled) { background:linear-gradient(135deg,#d0b071,#a98245); }
+.start-button { margin-top:12px; padding:14px; letter-spacing:.14em; }
+#gameScreen { max-width:560px; padding-top:clamp(12px,2.5dvh,22px); padding-bottom:clamp(12px,2.5dvh,22px); }
+.top-selects select { background:#28241e; color:#dfd2b9; }
+.message { color:#dfbf7c; letter-spacing:.06em; }
+.status-box { position:relative; padding:11px 13px 9px; }
+.player { color:#b9ad97; border-radius:2px; letter-spacing:.03em; }
+.player.active { color:#f2e8d5; background:rgba(199,166,106,.1); border-color:#b9955a; }
+.disc-icon.black { background:radial-gradient(circle at 32% 26%,#68645d,#171717 58%,#050505); box-shadow:0 1px 3px #000; }
+.disc-icon.white { background:radial-gradient(circle at 32% 25%,#fffdf4,#d8d0be 62%,#938a78); border-color:#766d5e; }
+.advantage-track { background:#e6ddcc; border-radius:0; height:5px; }
+.advantage-black { background:linear-gradient(90deg,#090909,#45413a); }
+.advantage-meta { color:#b7aa91; }
+.board-wrap { filter:drop-shadow(0 15px 18px rgba(0,0,0,.48)); }
+.board { gap:1px; padding:9px; border:5px solid #382316; border-radius:3px; background:
+ repeating-linear-gradient(0deg,rgba(36,16,5,.18) 0 2px,transparent 2px 8px),
+ linear-gradient(135deg,#9a6941,#5b3824 42%,#8a5c37); box-shadow:inset 0 0 0 1px rgba(219,174,110,.36), inset 0 0 18px rgba(0,0,0,.42),0 3px 0 #21140d; }
+.cell { border-radius:0; background-color:#58795a; background-image:linear-gradient(rgba(223,220,169,.36) 1px,transparent 1px),linear-gradient(90deg,rgba(223,220,169,.36) 1px,transparent 1px),linear-gradient(145deg,#668466,#456749); background-size:100% 100%,100% 100%,100% 100%; }
+.cell:nth-child(8n+1) { background-image:linear-gradient(rgba(223,220,169,.36) 1px,transparent 1px),linear-gradient(90deg,rgba(223,220,169,.36) 1px,transparent 1px),linear-gradient(145deg,#628060,#426446); }
+.stone { width:84%; height:84%; border-radius:50%; }
+.stone.black { background:radial-gradient(ellipse at 32% 24%,#74716c 0%,#383735 18%,#171716 50%,#050505 84%); box-shadow:inset -3px -5px 7px rgba(0,0,0,.78),inset 2px 2px 4px rgba(255,255,255,.3),0 3px 4px rgba(0,0,0,.58); }
+.stone.white { background:radial-gradient(ellipse at 31% 23%,#fffef8 0%,#f3efdf 35%,#d7d0bc 73%,#aaa18b 100%); box-shadow:inset -3px -4px 6px rgba(83,72,51,.28),inset 2px 2px 5px rgba(255,255,255,.95),0 3px 4px rgba(0,0,0,.46); }
+.cell.last::before { background:#d6ae62; box-shadow:0 0 8px rgba(237,199,125,.9); }
+.hint::after { background:rgba(242,226,184,.47); box-shadow:0 0 5px rgba(255,239,196,.3); }
+.bottom-controls button { letter-spacing:.04em; }
+@media(max-height:650px) { .menu-card { padding:24px 22px; }  }
+
+
+/* ---- 背景に和室の奥行きと障子を描く ---- */
+body::before {
+  background-color:#171512;
+  background-image:
+    radial-gradient(ellipse at 50% 43%,rgba(187,142,72,.17),transparent 48%),
+    linear-gradient(90deg,transparent 0 7%,rgba(224,204,160,.08) 7.2%,rgba(45,35,25,.18) 8%,transparent 8.5% 91.5%,rgba(45,35,25,.2) 92%,rgba(224,204,160,.07) 92.3%,transparent 93%),
+    repeating-linear-gradient(90deg,transparent 0 34px,rgba(204,176,126,.13) 35px 37px,transparent 38px 71px),
+    repeating-linear-gradient(0deg,transparent 0 44px,rgba(204,176,126,.12) 45px 47px,transparent 48px 90px),
+    linear-gradient(180deg,transparent 0 64%,rgba(19,16,13,.2) 65%,rgba(93,67,39,.2) 66%,transparent 68%),
+    repeating-linear-gradient(0deg,rgba(170,133,82,.10) 0 1px,transparent 1px 52px),
+    repeating-linear-gradient(90deg,transparent 0 24%,rgba(176,139,84,.08) 24.1% 24.3%,transparent 24.4% 49%),
+    linear-gradient(180deg,#302a21 0%,#201c17 64%,#403021 65%,#241c15 100%);
+  background-size:100% 100%,100% 100%,100% 100%,100% 100%,100% 100%,100% 34%,100% 34%,100% 100%;
+  background-position:center;
+}
+body::after {
+  inset:12px;
+  border-color:rgba(196,162,103,.2);
+  box-shadow:inset 0 0 120px rgba(0,0,0,.32),inset 0 -120px 100px -110px rgba(190,145,78,.25);
+}
+
 </style>
 </head>
 <body>
 
-<h1>リバーシ</h1>
+<div id="startMenu" class="start-menu">
+  <div class="menu-card">
+    <h1 class="menu-title">白黒反転石</h1>
 
-<div id="settings">
+    <div class="menu-field">
+      <label for="menuMode">対戦モード</label>
+      <select id="menuMode">
+        <option value="cpu">CPUと対戦</option>
+        <option value="two">2人で対戦</option>
+      </select>
+    </div>
 
-    <label>
-        対戦モード
-        <select id="gameMode">
-            <option value="pvp">人 vs 人</option>
-            <option value="cpu">人 vs CPU</option>
-        </select>
-    </label>
+    <div class="menu-field" id="menuLevelField">
+      <label for="menuLevel">CPUの強さ</label>
+      <select id="menuLevel">
+        <option value="easy">初級</option>
+        <option value="normal" selected>中級</option>
+        <option value="hard">上級</option>
+        <option value="master">最強</option>
+      </select>
+    </div>
 
-    <label>
-        あなたの色
-        <select id="playerColor">
-            <option value="black">黒（先攻）</option>
-            <option value="white">白（後攻）</option>
-        </select>
-    </label>
+    <div class="menu-field" id="menuColorField">
+      <label for="menuColor">あなたの色</label>
+      <select id="menuColor">
+        <option value="random" selected>ランダム</option>
+        <option value="black">黒（先攻）</option>
+        <option value="white">白（後攻）</option>
+      </select>
+    </div>
 
-    <label>
-        CPU強さ
-        <select id="cpuLevel">
-            <option value="easy">初級</option>
-            <option value="normal">中級</option>
-            <option value="hard">上級</option>
-        </select>
-    </label>
-
+    <button class="primary start-button" onclick="startGameFromMenu()">ゲームスタート</button>
+  </div>
 </div>
 
-<div id="info"></div>
+<div id="gameScreen">
+  <div class="top-bar">
+    <div class="top-selects">
+      <select id="mode" aria-label="対戦モード">
+        <option value="cpu">CPU戦</option>
+        <option value="two">2人対戦</option>
+      </select>
+      <select id="level" aria-label="CPUの強さ">
+        <option value="easy">初級</option>
+        <option value="normal" selected>中級</option>
+        <option value="hard">上級</option>
+        <option value="master">最強</option>
+      </select>
+    </div>
+    <div class="message" id="message">あなたの番です</div>
+  </div>
 
-<div id="board"></div>
+  <div class="status-box">
+    <div class="players">
+      <div class="player" id="blackPlayer"></div>
+      <div class="player" id="whitePlayer"></div>
+    </div>
+    <div class="advantage-track">
+      <div id="blackAdvantageFill" class="advantage-black"></div>
+    </div>
+    <div class="advantage-meta">
+      <span id="blackAdvantageText">黒 50%</span>
+      <span id="advantageLabel">互角</span>
+      <span id="whiteAdvantageText">白 50%</span>
+    </div>
+  </div>
 
-<div id="controls">
-    <button id="resetBtn">新しいゲーム</button>
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="bottom-controls">
+    <button id="undoButton" onclick="undoMove()" disabled>一手戻る</button>
+    <button onclick="restart()">最初から</button>
+    <button onclick="backToMenu()">メニュー</button>
+  </div>
 </div>
 
 <script>
-
-const EMPTY = 0;
-const BLACK = 1;
-const WHITE = 2;
-
-let board;
-let currentPlayer;
-
-let gameMode = "pvp";
-let humanColor = BLACK;
-let cpuColor = WHITE;
-let cpuLevel = "easy";
-
-const boardEl = document.getElementById("board");
-const infoEl = document.getElementById("info");
-
-const POSITION_SCORE = [
-[120,-20,20,5,5,20,-20,120],
-[-20,-40,-5,-5,-5,-5,-40,-20],
-[20,-5,15,3,3,15,-5,20],
-[5,-5,3,3,3,3,-5,5],
-[5,-5,3,3,3,3,-5,5],
-[20,-5,15,3,3,15,-5,20],
-[-20,-40,-5,-5,-5,-5,-40,-20],
-[120,-20,20,5,5,20,-20,120]
+"use strict";
+const N=8, BLACK=1, WHITE=-1;
+const DIR=[
+  [-1,-1],[-1,0],[-1,1],
+  [0,-1],       [0,1],
+  [1,-1],[1,0],[1,1]
 ];
 
-function readSettings(){
+const POSITION=[
+ [100,-25,10,5,5,10,-25,100],
+ [-25,-45,-5,-5,-5,-5,-45,-25],
+ [10,-5,8,2,2,8,-5,10],
+ [5,-5,2,1,1,2,-5,5],
+ [5,-5,2,1,1,2,-5,5],
+ [10,-5,8,2,2,8,-5,10],
+ [-25,-45,-5,-5,-5,-5,-45,-25],
+ [100,-25,10,5,5,10,-25,100]
+];
 
-    gameMode =
-        document.getElementById("gameMode").value;
+const DEFAULT_WEIGHTS={
+  corner:900,
+  mobility:18,
+  frontier:9,
+  position:1,
+  center:12,
+  danger:18,
+  edge:12,
+  parity:4,
+  disc:1
+};
 
-    cpuLevel =
-        document.getElementById("cpuLevel").value;
+function makeAgent(name){
+  return {
+    name,
+    weights:{...DEFAULT_WEIGHTS},
+    profile:{center:0,corners:0,flips:0,edges:0,total:0},
+    games:0,wins:0,losses:0,draws:0,
+    totalStones:0,trace:[]
+  };
+}
 
-    const color =
-        document.getElementById("playerColor").value;
+let agentMain=makeAgent("CPU");
+let board,turn=BLACK,humanColor=BLACK,cpuColor=WHITE;
+let gameOver=false,thinking=false,timer=null,gameId=0;
+let selectedHumanColor="random";
 
-    if(color === "black"){
-        humanColor = BLACK;
-        cpuColor = WHITE;
-    }else{
-        humanColor = WHITE;
-        cpuColor = BLACK;
+let undoHistory=[];
+const MAX_UNDO_HISTORY=100;
+
+const el=id=>document.getElementById(id);
+
+function newBoard(){
+  const b=Array.from({length:8},()=>Array(8).fill(0));
+  b[3][3]=WHITE;b[3][4]=BLACK;
+  b[4][3]=BLACK;b[4][4]=WHITE;
+  return b;
+}
+function clone(b){return b.map(row=>row.slice());}
+
+function flips(b,r,c,color){
+  if(r<0||r>=8||c<0||c>=8||b[r][c]!==0)return [];
+  const result=[];
+  for(const [dr,dc] of DIR){
+    let y=r+dr,x=c+dc,line=[];
+    while(y>=0&&y<8&&x>=0&&x<8&&b[y][x]===-color){
+      line.push([y,x]);y+=dr;x+=dc;
     }
-}
-
-function initGame(){
-
-    readSettings();
-
-    board =
-        Array.from({length:8},
-        ()=>Array(8).fill(EMPTY));
-
-    board[3][3] = WHITE;
-    board[3][4] = BLACK;
-    board[4][3] = BLACK;
-    board[4][4] = WHITE;
-
-    currentPlayer = BLACK;
-
-    render();
-
-    if(
-        gameMode === "cpu" &&
-        currentPlayer === cpuColor
-    ){
-        setTimeout(cpuMove,500);
+    if(line.length&&y>=0&&y<8&&x>=0&&x<8&&b[y][x]===color){
+      result.push(...line);
     }
+  }
+  return result;
 }
 
-function opponent(player){
-    return player === BLACK ? WHITE : BLACK;
+function moves(b,color){
+  const result=[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const f=flips(b,r,c,color);
+    if(f.length)result.push({r,c,flips:f});
+  }
+  return result;
 }
 
-function inRange(r,c){
-    return r>=0 && r<8 && c>=0 && c<8;
+function apply(b,m,color){
+  const next=clone(b);
+  next[m.r][m.c]=color;
+  for(const [r,c] of m.flips)next[r][c]=color;
+  return next;
 }
 
-function getFlips(r,c,player){
+function counts(b){
+  let black=0,white=0;
+  for(const row of b)for(const v of row){
+    if(v===BLACK)black++;
+    if(v===WHITE)white++;
+  }
+  return {black,white};
+}
+function emptyCount(b){
+  let n=0;
+  for(const row of b)for(const v of row)if(v===0)n++;
+  return n;
+}
+function corners(b){
+  return [[0,0],[0,7],[7,0],[7,7]];
+}
+function isCorner(r,c){
+  return (r===0||r===7)&&(c===0||c===7);
+}
+function isEdge(r,c){
+  return r===0||r===7||c===0||c===7;
+}
 
-    if(board[r][c] !== EMPTY){
-        return [];
+function frontierCount(b,color){
+  let count=0;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    if(b[r][c]!==color)continue;
+    for(const [dr,dc] of DIR){
+      const nr=r+dr,nc=c+dc;
+      if(nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr][nc]===0){
+        count++;break;
+      }
     }
-
-    const dirs = [
-        [-1,-1],[-1,0],[-1,1],
-        [0,-1],        [0,1],
-        [1,-1],[1,0],[1,1]
-    ];
-
-    let flips = [];
-
-    for(const [dr,dc] of dirs){
-
-        let rr = r + dr;
-        let cc = c + dc;
-
-        let temp = [];
-
-        while(
-            inRange(rr,cc) &&
-            board[rr][cc] === opponent(player)
-        ){
-            temp.push([rr,cc]);
-            rr += dr;
-            cc += dc;
-        }
-
-        if(
-            temp.length > 0 &&
-            inRange(rr,cc) &&
-            board[rr][cc] === player
-        ){
-            flips.push(...temp);
-        }
-    }
-
-    return flips;
+  }
+  return count;
 }
 
-function validMoves(player){
-
-    let moves = [];
-
-    for(let r=0;r<8;r++){
-        for(let c=0;c<8;c++){
-
-            if(getFlips(r,c,player).length > 0){
-                moves.push([r,c]);
-            }
-
-        }
+function stableEdgeCount(b,color){
+  let score=0;
+  const edges=[
+    {corner:[0,0],dirs:[[0,1],[1,0]]},
+    {corner:[0,7],dirs:[[0,-1],[1,0]]},
+    {corner:[7,0],dirs:[[0,1],[-1,0]]},
+    {corner:[7,7],dirs:[[0,-1],[-1,0]]}
+  ];
+  for(const edge of edges){
+    const [cr,cc]=edge.corner;
+    if(b[cr][cc]!==color)continue;
+    for(const [dr,dc] of edge.dirs){
+      let r=cr+dr,c=cc+dc;
+      while(r>=0&&r<8&&c>=0&&c<8&&b[r][c]===color){
+        score++;r+=dr;c+=dc;
+      }
     }
-
-    return moves;
+  }
+  return score;
 }
 
-function playMove(r,c){
-
-    const flips =
-        getFlips(r,c,currentPlayer);
-
-    if(flips.length === 0) return;
-
-    board[r][c] = currentPlayer;
-
-    flips.forEach(([fr,fc])=>{
-        board[fr][fc] = currentPlayer;
+function dangerCount(b,color){
+  const danger=[
+    [[0,0],[[1,1],[0,1],[1,0]]],
+    [[0,7],[[1,6],[0,6],[1,7]]],
+    [[7,0],[[6,1],[7,1],[6,0]]],
+    [[7,7],[[6,6],[7,6],[6,7]]]
+  ];
+  let score=0;
+  for(const [corner,cells] of danger){
+    const [cr,cc]=corner;
+    if(b[cr][cc]!==0)continue;
+    cells.forEach(([r,c],i)=>{
+      if(b[r][c]===color)score+=i===0?4:1;
     });
-
-    nextTurn();
+  }
+  return score;
 }
 
-function handleCellClick(r,c){
-
-    if(
-        gameMode === "cpu" &&
-        currentPlayer === cpuColor
-    ){
-        return;
-    }
-
-    playMove(r,c);
-}
-
-function countStones(){
-
-    let black = 0;
-    let white = 0;
-
-    for(let r=0;r<8;r++){
-        for(let c=0;c<8;c++){
-
-            if(board[r][c] === BLACK) black++;
-            if(board[r][c] === WHITE) white++;
-
+function parityFeature(b){
+  const seen=Array.from({length:8},()=>Array(8).fill(false));
+  let score=0;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    if(b[r][c]!==0||seen[r][c])continue;
+    const stack=[[r,c]];seen[r][c]=true;
+    let size=0;
+    while(stack.length){
+      const [y,x]=stack.pop();size++;
+      for(const [dy,dx] of DIR){
+        const ny=y+dy,nx=x+dx;
+        if(ny>=0&&ny<8&&nx>=0&&nx<8&&
+          b[ny][nx]===0&&!seen[ny][nx]){
+          seen[ny][nx]=true;stack.push([ny,nx]);
         }
+      }
     }
-
-    return {black, white};
+    if(size%2===1)score++;
+  }
+  return score;
 }
 
-function getMoves(player){
+function features(b,color){
+  const enemy=-color;
+  const ct=counts(b);
+  const own=color===BLACK?ct.black:ct.white;
+  const opp=color===BLACK?ct.white:ct.black;
 
-    let moves = [];
-
-    for(let r=0;r<8;r++){
-        for(let c=0;c<8;c++){
-
-            const flips =
-                getFlips(r,c,player);
-
-            if(flips.length > 0){
-
-                moves.push({
-                    r,
-                    c,
-                    score: flips.length
-                });
-
-            }
-        }
+  let position=0,center=0;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    if(b[r][c]===color){
+      position+=POSITION[r][c];
+      if(r>=2&&r<=5&&c>=2&&c<=5)center++;
+    }else if(b[r][c]===enemy){
+      position-=POSITION[r][c];
+      if(r>=2&&r<=5&&c>=2&&c<=5)center--;
     }
+  }
 
-    return moves;
+  let corner=0;
+  for(const [r,c] of corners(b)){
+    if(b[r][c]===color)corner++;
+    if(b[r][c]===enemy)corner--;
+  }
+
+  const mobility=moves(b,color).length-moves(b,enemy).length;
+  const frontier=frontierCount(b,enemy)-frontierCount(b,color);
+  const danger=dangerCount(b,enemy)-dangerCount(b,color);
+  const edge=stableEdgeCount(b,color)-stableEdgeCount(b,enemy);
+  const parity=parityFeature(b);
+  const total=64-emptyCount(b);
+
+  return {
+    corner,mobility,frontier,position,center,danger,edge,
+    parity,disc:own-opp,total
+  };
 }
 
-function cpuEasy(moves){
+function adjustedWeights(agent){
+  const w={...agent.weights};
+  const p=agent.profile;
+  if(p.total>0){
+    const centerRate=p.center/p.total;
+    const cornerRate=p.corners/p.total;
+    const flipRate=p.flips/p.total;
+    const edgeRate=p.edges/p.total;
 
-    return moves[
-        Math.floor(
-            Math.random() * moves.length
-        )
-    ];
+    if(cornerRate>0.08){ w.corner*=1.12; w.danger*=1.15; }
+    if(centerRate>0.35){ w.center*=1.15; w.mobility*=1.08; }
+    if(flipRate>3.5){ w.frontier*=1.15; w.mobility*=1.12; }
+    if(edgeRate>0.3){ w.edge*=1.12; w.corner*=1.08; }
+  }
+  return w;
 }
 
-function cpuNormal(moves){
+function evaluate(b,color,agent){
+  const f=features(b,color);
+  const w=adjustedWeights(agent);
+  const empty=64-f.total;
 
-    let best = moves[0];
+  let score=0;
+  score+=f.corner*w.corner;
+  score+=f.mobility*w.mobility;
+  score+=f.frontier*w.frontier;
+  score+=f.position*w.position;
+  score+=f.danger*w.danger;
+  score+=f.edge*w.edge;
 
-    for(const move of moves){
+  if(f.total<30)score+=f.center*w.center;
+  else score+=f.center*w.center*0.35;
 
-        if(move.score > best.score){
-            best = move;
-        }
+  const discWeight=empty>40?0.15:empty>20?0.6:empty>10?3:14;
+  score+=f.disc*discWeight*w.disc;
 
-    }
+  if(empty<=20)score+=f.parity*w.parity;
 
-    return best;
+  return score;
 }
 
-function cpuHard(moves){
-
-    let bestMove = null;
-    let bestValue = -999999;
-
-    for(const move of moves){
-
-        const value =
-            move.score +
-            POSITION_SCORE[move.r][move.c];
-
-        if(value > bestValue){
-
-            bestValue = value;
-            bestMove = move;
-
-        }
+function orderedMoves(b,list,color){
+  return list.slice().sort((a,z)=>{
+    function value(m){
+      let v=POSITION[m.r][m.c]*4;
+      if(isCorner(m.r,m.c))v+=10000;
+      if(emptyCount(b)>30)v-=m.flips.length*3;
+      const next=apply(b,m,color);
+      v-=moves(next,-color).length*8;
+      return v;
     }
-
-    return bestMove;
+    return value(z)-value(a);
+  });
 }
 
-function cpuMove(){
-
-    if(
-        gameMode !== "cpu" ||
-        currentPlayer !== cpuColor
-    ){
-        return;
+function search(b,color,depth,alpha,beta,agent,passed){
+  const list=moves(b,color);
+  if(!list.length){
+    if(passed||moves(b,-color).length===0){
+      const ct=counts(b);
+      const own=agent.color===BLACK?ct.black:ct.white;
+      const opp=agent.color===BLACK?ct.white:ct.black;
+      return (own-opp)*100000;
     }
+    return search(b,-color,depth,alpha,beta,agent,true);
+  }
 
-    const moves = getMoves(cpuColor);
+  if(depth<=0)return evaluate(b,agent.color,agent);
 
-    if(moves.length === 0){
-        return;
+  const maximizing=color===agent.color;
+  let best=maximizing?-Infinity:Infinity;
+  const sorted=orderedMoves(b,list,color);
+
+  for(const m of sorted){
+    const next=apply(b,m,color);
+    const value=search(next,-color,depth-1,alpha,beta,agent,false);
+    if(maximizing){
+      best=Math.max(best,value);
+      alpha=Math.max(alpha,best);
+    }else{
+      best=Math.min(best,value);
+      beta=Math.min(beta,best);
     }
-
-    let move;
-
-    switch(cpuLevel){
-
-        case "easy":
-            move = cpuEasy(moves);
-            break;
-
-        case "normal":
-            move = cpuNormal(moves);
-            break;
-
-        default:
-            move = cpuHard(moves);
-    }
-
-    playMove(move.r, move.c);
+    if(beta<=alpha)break;
+  }
+  return best;
 }
 
-function nextTurn(){
+function getDepth(){
+  const level=el("level").value;
+  if(level==="easy")return 1;
+  if(level==="normal")return 3;
+  if(level==="hard")return 5;
+  return 6;
+}
 
-    currentPlayer =
-        opponent(currentPlayer);
+// ======================================================================
+// 強化版探索エンジン
+// ======================================================================
+const FE_DIRS=[-11,-10,-9,-1,1,9,10,11];
+const FE_SQS=[];
+const FE_POS=new Int16Array(100);
+const FE_CEN=new Int8Array(100);
+const FE_ISCORNER=new Uint8Array(100);
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const s=(r+1)*10+c+1;
+  FE_SQS.push(s);
+  FE_POS[s]=POSITION[r][c];
+  FE_CEN[s]=(r>=2&&r<=5&&c>=2&&c<=5)?1:0;
+}
+const FE_CORNERS=[11,18,81,88];
+for(const s of FE_CORNERS)FE_ISCORNER[s]=1;
+const FE_DANGER=[
+  [11,[22,12,21]],[18,[27,17,28]],
+  [81,[72,82,71]],[88,[77,87,78]]
+];
+const FE_STABLE=[[11,[1,10]],[18,[-1,10]],[81,[1,-10]],[88,[-1,-10]]];
 
-    let moves =
-        validMoves(currentPlayer);
+let feSeed=123456789;
+function feRand(){
+  feSeed^=feSeed<<13;feSeed^=feSeed>>>17;feSeed^=feSeed<<5;
+  return feSeed|0;
+}
+const FE_Z1=new Int32Array(200),FE_Z2=new Int32Array(200);
+for(let i=0;i<200;i++){FE_Z1[i]=feRand();FE_Z2[i]=feRand();}
+const FE_SIDE1=feRand(),FE_SIDE2=feRand();
+const FE_SOLVE1=feRand(),FE_SOLVE2=feRand();
 
-    if(moves.length === 0){
+const FE_TT_BITS=19,FE_TT_SIZE=1<<FE_TT_BITS,FE_TT_MASK=FE_TT_SIZE-1;
+const feK1=new Int32Array(FE_TT_SIZE),feK2=new Int32Array(FE_TT_SIZE);
+const feTD=new Int8Array(FE_TT_SIZE).fill(-1);
+const feTF=new Int8Array(FE_TT_SIZE);
+const feTV=new Float64Array(FE_TT_SIZE);
+const feTM=new Int8Array(FE_TT_SIZE);
 
-        currentPlayer =
-            opponent(currentPlayer);
+const FE_MAXPLY=100;
+const feMoveBuf=[],feFlipBuf=[],feScoreBuf=[];
+for(let i=0;i<FE_MAXPLY;i++){
+  feMoveBuf.push(new Int8Array(64));
+  feFlipBuf.push(new Int8Array(32));
+  feScoreBuf.push(new Float64Array(64));
+}
+const feSeen=new Uint8Array(100);
+const feStack=new Int16Array(64);
 
-        let backMoves =
-            validMoves(currentPlayer);
+let feW=null,feNodes=0,feDeadline=Infinity,feCheck=false;
+const FE_ABORT={abort:true};
 
-        if(backMoves.length === 0){
-
-            render();
-
-            const result =
-                countStones();
-
-            let message;
-
-            if(result.black > result.white){
-                message =
-                `黒の勝ち！\n黒:${result.black} 白:${result.white}`;
-            }
-            else if(result.white > result.black){
-                message =
-                `白の勝ち！\n黒:${result.black} 白:${result.white}`;
-            }
-            else{
-                message =
-                `引き分け！\n黒:${result.black} 白:${result.white}`;
-            }
-
-            setTimeout(()=>{
-                alert("ゲーム終了\n" + message);
-            },100);
-
-            return;
-        }
-
-        alert(
-            (currentPlayer===BLACK?"黒":"白")
-            + " はパスです"
-        );
+function feGen(bd,color,out){
+  let n=0;const opp=-color;
+  for(let i=0;i<64;i++){
+    const s=FE_SQS[i];
+    if(bd[s]!==0)continue;
+    for(let d=0;d<8;d++){
+      const dd=FE_DIRS[d];
+      let p=s+dd;
+      if(bd[p]!==opp)continue;
+      p+=dd;
+      while(bd[p]===opp)p+=dd;
+      if(bd[p]===color){out[n++]=s;break;}
     }
+  }
+  return n;
+}
+function feCount(bd,color){
+  let n=0;const opp=-color;
+  for(let i=0;i<64;i++){
+    const s=FE_SQS[i];
+    if(bd[s]!==0)continue;
+    for(let d=0;d<8;d++){
+      const dd=FE_DIRS[d];
+      let p=s+dd;
+      if(bd[p]!==opp)continue;
+      p+=dd;
+      while(bd[p]===opp)p+=dd;
+      if(bd[p]===color){n++;break;}
+    }
+  }
+  return n;
+}
+function feMake(bd,s,color,fl){
+  const opp=-color;let n=0;
+  for(let d=0;d<8;d++){
+    const dd=FE_DIRS[d];
+    const p=s+dd;
+    if(bd[p]!==opp)continue;
+    let q=p+dd;
+    while(bd[q]===opp)q+=dd;
+    if(bd[q]===color){
+      for(let t=p;t!==q;t+=dd){bd[t]=color;fl[n++]=t;}
+    }
+  }
+  bd[s]=color;
+  return n;
+}
+function feUndo(bd,s,color,fl,n){
+  const opp=-color;
+  for(let i=0;i<n;i++)bd[fl[i]]=opp;
+  bd[s]=0;
+}
+function feDanger(bd,color){
+  let score=0;
+  for(let k=0;k<4;k++){
+    if(bd[FE_DANGER[k][0]]!==0)continue;
+    const cells=FE_DANGER[k][1];
+    if(bd[cells[0]]===color)score+=4;
+    if(bd[cells[1]]===color)score+=1;
+    if(bd[cells[2]]===color)score+=1;
+  }
+  return score;
+}
+function feStable(bd,color){
+  let score=0;
+  for(let k=0;k<4;k++){
+    const cs=FE_STABLE[k][0];
+    if(bd[cs]!==color)continue;
+    for(const dd of FE_STABLE[k][1]){
+      let p=cs+dd;
+      while(bd[p]===color){score++;p+=dd;}
+    }
+  }
+  return score;
+}
+function feParity(bd){
+  feSeen.fill(0);
+  let odd=0;
+  for(let i=0;i<64;i++){
+    const s0=FE_SQS[i];
+    if(bd[s0]!==0||feSeen[s0])continue;
+    let sp=0,size=0;
+    feStack[sp++]=s0;feSeen[s0]=1;
+    while(sp>0){
+      const s=feStack[--sp];size++;
+      for(let d=0;d<8;d++){
+        const t=s+FE_DIRS[d];
+        if(bd[t]===0&&!feSeen[t]){feSeen[t]=1;feStack[sp++]=t;}
+      }
+    }
+    if(size&1)odd++;
+  }
+  return odd;
+}
+function feDiff(bd,color){
+  let own=0,oth=0;
+  for(let i=0;i<64;i++){
+    const v=bd[FE_SQS[i]];
+    if(v===color)own++;else if(v===-color)oth++;
+  }
+  return own-oth;
+}
+function feTerminal(bd,color){
+  const d=feDiff(bd,color);
+  return d>0?1000000+d:d<0?-1000000+d:0;
+}
 
+function feEval(bd,me,myMob,emp){
+  const W=feW,opp=-me;
+  let pos=0,cen=0,own=0,oth=0,fMe=0,fOp=0;
+  for(let i=0;i<64;i++){
+    const s=FE_SQS[i],v=bd[s];
+    if(v===0)continue;
+    if(v===me){own++;pos+=FE_POS[s];cen+=FE_CEN[s];}
+    else{oth++;pos-=FE_POS[s];cen-=FE_CEN[s];}
+    for(let d=0;d<8;d++){
+      if(bd[s+FE_DIRS[d]]===0){if(v===me)fMe++;else fOp++;break;}
+    }
+  }
+  let corner=0;
+  for(let k=0;k<4;k++){
+    const v=bd[FE_CORNERS[k]];
+    if(v===me)corner++;else if(v===opp)corner--;
+  }
+  const mobility=myMob-feCount(bd,opp);
+  const frontier=fOp-fMe;
+  const danger=feDanger(bd,opp)-feDanger(bd,me);
+  const edge=feStable(bd,me)-feStable(bd,opp);
+  const total=64-emp;
+  let score=corner*W.corner+mobility*W.mobility+frontier*W.frontier
+           +pos*W.position+danger*W.danger+edge*W.edge;
+  score+=cen*W.center*(total<30?1:0.35);
+  const dw=emp>40?0.15:emp>20?0.6:emp>10?3:14;
+  score+=(own-oth)*dw*W.disc;
+  if(emp<=20)score+=feParity(bd)*W.parity;
+  return score;
+}
+
+function feStore(idx,h1,h2,depth,flag,val,mv){
+  feK1[idx]=h1;feK2[idx]=h2;feTD[idx]=depth;
+  feTF[idx]=flag;feTV[idx]=val;feTM[idx]=mv;
+}
+
+function feSearch(bd,color,depth,alpha,beta,h1,h2,ply,emp,passed){
+  if((++feNodes&1023)===0&&feCheck&&performance.now()>feDeadline)throw FE_ABORT;
+  const mb=feMoveBuf[ply];
+  const n=feGen(bd,color,mb);
+  if(n===0){
+    if(passed)return feTerminal(bd,color);
+    return -feSearch(bd,-color,depth,-beta,-alpha,h1^FE_SIDE1,h2^FE_SIDE2,ply+1,emp,true);
+  }
+  if(depth<=0)return feEval(bd,color,n,emp);
+
+  const idx=h1&FE_TT_MASK;
+  const origAlpha=alpha;
+  let ttMv=0;
+  if(feK1[idx]===h1&&feK2[idx]===h2){
+    ttMv=feTM[idx];
+    if(feTD[idx]>=depth){
+      const v=feTV[idx],f=feTF[idx];
+      if(f===0)return v;
+      if(f===1){if(v>alpha)alpha=v;}
+      else{if(v<beta)beta=v;}
+      if(alpha>=beta)return v;
+    }
+  }
+
+  const fl=feFlipBuf[ply],sc=feScoreBuf[ply];
+  const ci=color===1?0:1;
+  for(let i=0;i<n;i++){
+    const s=mb[i];
+    let v=FE_POS[s]*4;
+    if(FE_ISCORNER[s])v+=10000;
+    if(s===ttMv)v+=1000000;
+    if(depth>=3){
+      const k=feMake(bd,s,color,fl);
+      v-=feCount(bd,-color)*8;
+      if(emp>30)v-=k*3;
+      feUndo(bd,s,color,fl,k);
+    }
+    sc[i]=v;
+  }
+  for(let i=1;i<n;i++){
+    const ms=mb[i],vs=sc[i];
+    let j=i-1;
+    while(j>=0&&sc[j]<vs){mb[j+1]=mb[j];sc[j+1]=sc[j];j--;}
+    mb[j+1]=ms;sc[j+1]=vs;
+  }
+
+  let best=-Infinity,bestMv=0;
+  for(let i=0;i<n;i++){
+    const s=mb[i];
+    const k=feMake(bd,s,color,fl);
+    let n1=h1^FE_Z1[s*2+ci]^FE_SIDE1,n2=h2^FE_Z2[s*2+ci]^FE_SIDE2;
+    for(let j=0;j<k;j++){
+      const t=fl[j]*2;
+      n1^=FE_Z1[t]^FE_Z1[t+1];n2^=FE_Z2[t]^FE_Z2[t+1];
+    }
+    const v=-feSearch(bd,-color,depth-1,-beta,-alpha,n1,n2,ply+1,emp-1,false);
+    feUndo(bd,s,color,fl,k);
+    if(v>best){best=v;bestMv=s;}
+    if(v>alpha){alpha=v;if(alpha>=beta)break;}
+  }
+  const flag=best<=origAlpha?2:best>=beta?1:0;
+  feStore(idx,h1,h2,depth,flag,best,bestMv);
+  return best;
+}
+
+function feSolve(bd,color,alpha,beta,h1,h2,ply,emp,passed){
+  if((++feNodes&1023)===0&&performance.now()>feDeadline)throw FE_ABORT;
+  const mb=feMoveBuf[ply];
+  const n=feGen(bd,color,mb);
+  if(n===0){
+    if(passed)return feDiff(bd,color);
+    return -feSolve(bd,-color,-beta,-alpha,h1^FE_SIDE1,h2^FE_SIDE2,ply+1,emp,true);
+  }
+  const useTT=emp>=8;
+  const idx=h1&FE_TT_MASK;
+  const origAlpha=alpha;
+  let ttMv=0;
+  if(useTT&&feK1[idx]===h1&&feK2[idx]===h2){
+    ttMv=feTM[idx];
+    if(feTD[idx]>=emp){
+      const v=feTV[idx],f=feTF[idx];
+      if(f===0)return v;
+      if(f===1){if(v>alpha)alpha=v;}
+      else{if(v<beta)beta=v;}
+      if(alpha>=beta)return v;
+    }
+  }
+  const fl=feFlipBuf[ply],sc=feScoreBuf[ply];
+  const ci=color===1?0:1;
+  if(emp>=7){
+    for(let i=0;i<n;i++){
+      const s=mb[i];
+      const k=feMake(bd,s,color,fl);
+      let v=-feCount(bd,-color)*16;
+      feUndo(bd,s,color,fl,k);
+      if(FE_ISCORNER[s])v+=100;
+      if(s===ttMv)v+=1000;
+      sc[i]=v;
+    }
+    for(let i=1;i<n;i++){
+      const ms=mb[i],vs=sc[i];
+      let j=i-1;
+      while(j>=0&&sc[j]<vs){mb[j+1]=mb[j];sc[j+1]=sc[j];j--;}
+      mb[j+1]=ms;sc[j+1]=vs;
+    }
+  }
+  let best=-Infinity,bestMv=0;
+  for(let i=0;i<n;i++){
+    const s=mb[i];
+    const k=feMake(bd,s,color,fl);
+    let n1=h1^FE_Z1[s*2+ci]^FE_SIDE1,n2=h2^FE_Z2[s*2+ci]^FE_SIDE2;
+    for(let j=0;j<k;j++){
+      const t=fl[j]*2;
+      n1^=FE_Z1[t]^FE_Z1[t+1];n2^=FE_Z2[t]^FE_Z2[t+1];
+    }
+    const v=-feSolve(bd,-color,-beta,-alpha,n1,n2,ply+1,emp-1,false);
+    feUndo(bd,s,color,fl,k);
+    if(v>best){best=v;bestMv=s;}
+    if(v>alpha){alpha=v;if(alpha>=beta)break;}
+  }
+  if(useTT){
+    const flag=best<=origAlpha?2:best>=beta?1:0;
+    feStore(idx,h1,h2,emp,flag,best,bestMv);
+  }
+  return best;
+}
+
+function feHash(bd,color){
+  let h1=0,h2=0;
+  for(let i=0;i<64;i++){
+    const s=FE_SQS[i],v=bd[s];
+    if(v===0)continue;
+    const ci=v===1?0:1;
+    h1^=FE_Z1[s*2+ci];h2^=FE_Z2[s*2+ci];
+  }
+  if(color===-1){h1^=FE_SIDE1;h2^=FE_SIDE2;}
+  return [h1,h2];
+}
+
+function feChildHash(h1,h2,s,color,fl,k){
+  const ci=color===1?0:1;
+  h1^=FE_Z1[s*2+ci]^FE_SIDE1;h2^=FE_Z2[s*2+ci]^FE_SIDE2;
+  for(let j=0;j<k;j++){
+    const t=fl[j]*2;
+    h1^=FE_Z1[t]^FE_Z1[t+1];h2^=FE_Z2[t]^FE_Z2[t+1];
+  }
+  return [h1,h2];
+}
+
+function feRoot(bd0,color,order,depth,h,margin,emp){
+  const work=bd0.slice();
+  const fl=feFlipBuf[0];
+  let bestVal=-Infinity;
+  const vals=[];
+  for(const s of order){
+    const k=feMake(work,s,color,fl);
+    const [n1,n2]=feChildHash(h[0],h[1],s,color,fl,k);
+    const alpha=bestVal===-Infinity?-Infinity:bestVal-margin-0.001;
+    const v=-feSearch(work,-color,depth-1,-Infinity,-alpha,n1,n2,1,emp-1,false);
+    feUndo(work,s,color,fl,k);
+    vals.push([s,v]);
+    if(v>bestVal)bestVal=v;
+  }
+  vals.sort((a,b)=>b[1]-a[1]);
+  const cands=vals.filter(x=>x[1]>=bestVal-margin).map(x=>x[0]);
+  return {order:vals.map(x=>x[0]),cands,best:bestVal};
+}
+
+function feSolveRoot(bd0,color,order,emp,h,wld){
+  const work=bd0.slice();
+  const fl=feFlipBuf[0];
+  const s1=h[0]^FE_SOLVE1,s2=h[1]^FE_SOLVE2;
+  let best=-100,cands=[];
+  for(const s of order){
+    const k=feMake(work,s,color,fl);
+    const [n1,n2]=feChildHash(s1,s2,s,color,fl,k);
+    let v;
+    if(wld){
+      v=-feSolve(work,-color,-1,1,n1,n2,1,emp-1,false);
+      v=v>0?1:v<0?-1:0;
+    }else{
+      v=-feSolve(work,-color,-65,-(best-1),n1,n2,1,emp-1,false);
+    }
+    feUndo(work,s,color,fl,k);
+    if(v>best){best=v;cands=[s];}
+    else if(v===best)cands.push(s);
+    if(wld&&best===1)break;
+  }
+  return {cands,best};
+}
+
+const FE_LEVELS={
+  normal:{maxDepth:5,time:500,exact:8,solveTime:1500,wldExtra:0},
+  hard:{maxDepth:8,time:1500,exact:12,solveTime:3000,wldExtra:2},
+  master:{maxDepth:14,time:3000,exact:14,solveTime:4000,wldExtra:3}
+};
+
+function feChoose(b,color,agent,level){
+  const bd=new Int8Array(100).fill(2);
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++)bd[(r+1)*10+c+1]=b[r][c];
+  feW=adjustedWeights(agent);
+  feTD.fill(-1);
+
+  const cfg=FE_LEVELS[level]||FE_LEVELS.normal;
+
+  let emp=0;
+  for(let i=0;i<64;i++)if(bd[FE_SQS[i]]===0)emp++;
+
+  const mb=new Int8Array(64);
+  const n=feGen(bd,color,mb);
+  if(n===0)return null;
+  if(n===1)return mb[0];
+
+  const h=feHash(bd,color);
+  const margin=emp>=54?25:0;
+  let order=[];
+  for(let i=0;i<n;i++)order.push(mb[i]);
+  order.sort((a,z)=>(FE_POS[z]+(FE_ISCORNER[z]?1000:0))-(FE_POS[a]+(FE_ISCORNER[a]?1000:0)));
+  let cands=order.slice();
+
+  const start=performance.now();
+  const timed=isFinite(cfg.time);
+  const solving=emp<=cfg.exact+cfg.wldExtra;
+  const midMax=solving?Math.min(6,cfg.maxDepth):cfg.maxDepth;
+
+  feNodes=0;
+  for(let depth=1;depth<=Math.min(midMax,emp);depth++){
+    if(depth>2&&timed&&performance.now()-start>cfg.time*0.5)break;
+    feDeadline=timed?start+cfg.time:Infinity;
+    feCheck=timed&&depth>2;
+    try{
+      const res=feRoot(bd,color,order,depth,h,margin,emp);
+      order=res.order;cands=res.cands;
+    }catch(e){
+      if(e===FE_ABORT)break;
+      throw e;
+    }
+  }
+  feCheck=false;
+
+  if(solving){
+    const wld=emp>cfg.exact;
+    feDeadline=isFinite(cfg.solveTime)?performance.now()+cfg.solveTime:Infinity;
+    try{
+      const res=feSolveRoot(bd,color,order,emp,h,wld);
+      if(res.cands.length&&!(wld&&res.best<0))cands=res.cands;
+    }catch(e){
+      if(e!==FE_ABORT)throw e;
+    }
+  }
+  return cands[Math.floor(Math.random()*cands.length)];
+}
+
+function chooseMove(b,color,agent){
+  const list=moves(b,color);
+  if(!list.length)return null;
+
+  const level=el("level").value;
+  if(level==="easy"){
+    return legacyChooseMove(b,color,agent);
+  }
+
+  agent.color=color;
+  try{
+    const sq=feChoose(b,color,agent,level);
+    if(sq!=null){
+      const r=Math.floor(sq/10)-1,c=sq%10-1;
+      const m=list.find(x=>x.r===r&&x.c===c);
+      if(m)return m;
+    }
+  }catch(e){
+    console.warn("フォールバック探索を使用",e);
+  }
+  return legacyChooseMove(b,color,agent);
+}
+
+function legacyChooseMove(b,color,agent){
+  const list=moves(b,color);
+  if(!list.length)return null;
+
+  const level=el("level").value;
+  if(level==="easy"){
+    const safe=list.filter(m=>!(
+      (m.r===1&&m.c===1&&b[0][0]===0)||
+      (m.r===1&&m.c===6&&b[0][7]===0)||
+      (m.r===6&&m.c===1&&b[7][0]===0)||
+      (m.r===6&&m.c===6&&b[7][7]===0)
+    ));
+    const choices=safe.length?safe:list;
+    return choices[Math.floor(Math.random()*choices.length)];
+  }
+
+  let depth=getDepth();
+  const empty=emptyCount(b);
+  if(level==="master"&&empty<=9)depth=empty+1;
+  else if(level==="hard"&&empty<=7)depth=empty+1;
+  else if(level==="normal"&&empty<=5)depth=empty+1;
+
+  agent.color=color;
+  const sorted=orderedMoves(b,list,color);
+  let best=-Infinity,choices=[];
+
+  for(const m of sorted){
+    const next=apply(b,m,color);
+    const value=search(next,-color,depth-1,-Infinity,Infinity,agent,false);
+    if(value>best+0.001){
+      best=value;choices=[m];
+    }else if(Math.abs(value-best)<0.001){
+      choices.push(m);
+    }
+  }
+  return choices[Math.floor(Math.random()*choices.length)];
+}
+
+// ---------------- 学習ロジック（裏側で維持） ----------------
+
+function observeOpponent(agent,move){
+  if(!agent)return;
+  const p=agent.profile;
+  p.total++;
+  if(move.r>=2&&move.r<=5&&move.c>=2&&move.c<=5)p.center++;
+  if(isCorner(move.r,move.c))p.corners++;
+  if(isEdge(move.r,move.c))p.edges++;
+  p.flips+=move.flips.length;
+}
+
+function learnFromGame(agent,result){
+  if(!agent)return;
+  agent.games++;
+  if(result>0)agent.wins++;
+  else if(result<0)agent.losses++;
+  else agent.draws++;
+
+  if(agent.trace.length&&result!==0){
+    const keys=Object.keys(DEFAULT_WEIGHTS);
+    const avg={};
+    for(const key of keys)avg[key]=0;
+    for(const item of agent.trace){
+      for(const key of keys)avg[key]+=item[key]||0;
+    }
+    for(const key of keys)avg[key]/=agent.trace.length;
+
+    const rate=0.012;
+    for(const key of keys){
+      let change=result*avg[key]*rate;
+      if(key==="position")change*=0.15;
+      if(key==="disc")change*=0.04;
+      agent.weights[key]+=change;
+      agent.weights[key]=Math.max(
+        key==="corner"?300:key==="disc"?0.1:0.2,
+        Math.min(key==="corner"?1800:key==="disc"?5:80,agent.weights[key])
+      );
+    }
+  }
+  agent.trace=[];
+}
+
+function rememberPosition(agent,b,color){
+  const f=features(b,color);
+  agent.trace.push(f);
+  if(agent.trace.length>40)agent.trace.shift();
+}
+
+function recordResult(agent,result,stones){
+  if(!agent)return;
+  learnFromGame(agent,result);
+  agent.totalStones+=stones;
+}
+
+function saveLearning(){
+  try{
+    localStorage.setItem("othelloLearningV2",JSON.stringify({agentMain}));
+  }catch(e){}
+}
+
+function loadLearning(){
+  try{
+    const data=JSON.parse(localStorage.getItem("othelloLearningV2")||"null");
+    if(data&&data.agentMain)agentMain={...makeAgent("CPU"),...data.agentMain};
+  }catch(e){}
+}
+
+// ---------------- 一手戻る ----------------
+
+function updateUndoButton(){
+  const button=el("undoButton");
+  if(button)button.disabled=undoHistory.length===0;
+}
+
+function saveUndoSnapshot(){
+  undoHistory.push({
+    board:clone(board),
+    turn,
+    gameOver,
+    humanColor,
+    cpuColor,
+    agentMain:JSON.parse(JSON.stringify(agentMain))
+  });
+  if(undoHistory.length>MAX_UNDO_HISTORY)undoHistory.shift();
+  updateUndoButton();
+}
+
+function undoMove(){
+  if(undoHistory.length===0)return;
+
+  gameId++;
+  if(timer!==null){
+    clearTimeout(timer);
+    timer=null;
+  }
+
+  const previous=undoHistory.pop();
+  board=clone(previous.board);
+  turn=previous.turn;
+  gameOver=previous.gameOver;
+  humanColor=previous.humanColor;
+  cpuColor=previous.cpuColor;
+  thinking=false;
+  if(previous.agentMain){
+    agentMain={...makeAgent("CPU"),...previous.agentMain};
+  }
+
+  saveLearning();
+  render();
+}
+
+// ---------------- スタートメニュー ----------------
+
+function syncMenuOptions(){
+  const cpuMode=el("menuMode").value==="cpu";
+  el("menuLevelField").classList.toggle("menu-hidden",!cpuMode);
+  el("menuColorField").classList.toggle("menu-hidden",!cpuMode);
+}
+
+function startGameFromMenu(){
+  el("mode").value=el("menuMode").value;
+  el("level").value=el("menuLevel").value;
+  selectedHumanColor=el("menuColor").value;
+  el("startMenu").style.display="none";
+  el("gameScreen").style.display="flex";
+  restart();
+}
+
+function backToMenu(){
+  gameId++;
+  if(timer!==null){
+    clearTimeout(timer);
+    timer=null;
+  }
+  thinking=false;
+  el("menuMode").value=el("mode").value;
+  el("menuLevel").value=el("level").value;
+  el("menuColor").value=selectedHumanColor;
+  syncMenuOptions();
+  el("gameScreen").style.display="none";
+  el("startMenu").style.display="flex";
+}
+
+// ---------------- ゲーム進行 ----------------
+
+function finish(){
+  gameOver=true;
+  thinking=false;
+
+  if(timer!==null){
+    clearTimeout(timer);
+    timer=null;
+  }
+
+  const ct=counts(board);
+  const cpuMode=el("mode").value==="cpu";
+
+  if(cpuMode){
+    const human=humanColor===BLACK?ct.black:ct.white;
+    const cpu=cpuColor===BLACK?ct.black:ct.white;
+    if(human>cpu) el("message").textContent="あなたの勝利！";
+    else if(cpu>human) el("message").textContent="CPUの勝利！";
+    else el("message").textContent="引き分け";
+
+    const result=cpu>human?1:cpu<human?-1:0;
+    recordResult(agentMain,result,cpu);
+    saveLearning();
+  }else{
+    if(ct.black>ct.white) el("message").textContent="黒の勝利！";
+    else if(ct.white>ct.black) el("message").textContent="白の勝利！";
+    else el("message").textContent="引き分け";
+  }
+
+  render();
+}
+
+function advance(){
+  if(gameOver)return;
+
+  if(moves(board,turn).length===0){
+    if(moves(board,-turn).length===0){
+      finish();
+      return;
+    }
+    const skipped=turn;
+    turn=-turn;
+    el("message").textContent=(skipped===BLACK?"黒":"白")+"はパス";
+  }
+
+  if(el("mode").value==="cpu"&&turn===cpuColor){
+    scheduleCpu();
+  }else{
     render();
+  }
+}
 
-    if(
-        gameMode === "cpu" &&
-        currentPlayer === cpuColor
-    ){
-        setTimeout(cpuMove,500);
+function scheduleCpu(){
+  if(gameOver||thinking||turn!==cpuColor)return;
+
+  thinking=true;
+  el("message").textContent="CPU思考中…";
+  render();
+
+  const currentGame=gameId;
+
+  timer=setTimeout(()=>{
+    timer=null;
+    if(currentGame!==gameId||gameOver)return;
+
+    const move=chooseMove(board,cpuColor,agentMain);
+    thinking=false;
+
+    if(!move){
+      advance();
+      return;
     }
+
+    rememberPosition(agentMain,board,cpuColor);
+    board=apply(board,move,cpuColor);
+    turn=-cpuColor;
+    advance();
+  },260);
+}
+
+function humanMove(r,c){
+  if(gameOver||thinking)return;
+  if(el("mode").value==="cpu"&&turn!==humanColor)return;
+
+  const f=flips(board,r,c,turn);
+  if(!f.length)return;
+
+  const move={r,c,flips:f};
+  saveUndoSnapshot();
+
+  if(el("mode").value==="cpu"){
+    observeOpponent(agentMain,move);
+  }
+
+  board=apply(board,move,turn);
+  turn=-turn;
+  advance();
+}
+
+// ---------------- 優勢度・盤面表示 ----------------
+
+function updateAdvantageDisplay(){
+  const ct=counts(board);
+  let blackPercent;
+
+  if(gameOver){
+    const total=ct.black+ct.white;
+    blackPercent=total?ct.black/total*100:50;
+  }else{
+    const blackScore=evaluate(board,BLACK,agentMain);
+    const whiteScore=evaluate(board,WHITE,agentMain);
+    const difference=(blackScore-whiteScore)/2;
+    blackPercent=50+50*Math.tanh(difference/2500);
+    blackPercent=Math.max(5,Math.min(95,blackPercent));
+  }
+
+  const whitePercent=100-blackPercent;
+  el("blackAdvantageFill").style.width=blackPercent+"%";
+  el("blackAdvantageText").textContent="黒 "+Math.round(blackPercent)+"%";
+  el("whiteAdvantageText").textContent="白 "+Math.round(whitePercent)+"%";
+
+  let label="互角";
+  if(gameOver){
+    label=ct.black>ct.white?"黒の勝利":ct.white>ct.black?"白の勝利":"引き分け";
+  }else if(blackPercent>=56){
+    label="黒優勢";
+  }else if(whitePercent>=56){
+    label="白優勢";
+  }
+  el("advantageLabel").textContent=label;
 }
 
 function render(){
+  const root=el("board");
+  root.innerHTML="";
 
-    boardEl.innerHTML = "";
-
-    const moves =
-        validMoves(currentPlayer);
-
-    const moveSet =
-        new Set(
-            moves.map(
-                ([r,c]) => `${r},${c}`
-            )
-        );
-
-    for(let r=0;r<8;r++){
-
-        for(let c=0;c<8;c++){
-
-            const cell =
-                document.createElement("div");
-
-            cell.className = "cell";
-
-            if(
-                moveSet.has(`${r},${c}`)
-            ){
-                cell.classList.add("can");
-            }
-
-            cell.addEventListener(
-                "click",
-                ()=>handleCellClick(r,c)
-            );
-
-            if(board[r][c] !== EMPTY){
-
-                const stone =
-                    document.createElement("div");
-
-                stone.className =
-                    "stone " +
-                    (board[r][c]===BLACK
-                    ? "black"
-                    : "white");
-
-                cell.appendChild(stone);
-            }
-
-            boardEl.appendChild(cell);
-        }
+  const legal=gameOver||thinking?[]:moves(board,turn);
+  const prev=window.__prevBoard||null;
+  const discs=bb=>bb.reduce((a,row)=>a+row.filter(v=>v!==0).length,0);
+  const animate=!!prev&&discs(board)>discs(prev);
+  let placed=null;
+  if(animate){
+    for(let r=0;r<8&&!placed;r++)for(let c=0;c<8;c++){
+      if(prev[r][c]===0&&board[r][c]!==0){placed=[r,c];break;}
     }
+  }
+  const cls=v=>v===BLACK?"black":"white";
 
-    const count =
-        countStones();
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const cell=document.createElement("div");
+      cell.className="cell";
 
-    infoEl.innerHTML =
-        `手番: ${
-            currentPlayer===BLACK
-            ? "黒"
-            : "白"
-        }<br>` +
-        `黒 ${count.black} : ${count.white} 白`;
+      if(board[r][c]!==0){
+        if(animate&&prev[r][c]===0){
+          const stone=document.createElement("div");
+          stone.className="stone drop "+cls(board[r][c]);
+          cell.appendChild(stone);
+          cell.classList.add("last");
+        }else if(animate&&prev[r][c]!==board[r][c]){
+          const dist=placed?Math.max(Math.abs(placed[0]-r),Math.abs(placed[1]-c)):1;
+          const coin=document.createElement("div");
+          coin.className="coin";
+          coin.style.animationDelay=(180+dist*80)+"ms";
+          const front=document.createElement("div");
+          front.className="stone "+cls(prev[r][c]);
+          const back=document.createElement("div");
+          back.className="stone back "+cls(board[r][c]);
+          coin.appendChild(front);coin.appendChild(back);
+          cell.appendChild(coin);
+        }else{
+          const stone=document.createElement("div");
+          stone.className="stone "+cls(board[r][c]);
+          cell.appendChild(stone);
+        }
+      }else if(legal.some(m=>m.r===r&&m.c===c)){
+        cell.classList.add("hint");
+      }
+
+      cell.addEventListener("click",()=>humanMove(r,c));
+      root.appendChild(cell);
+    }
+  }
+  window.__prevBoard=clone(board);
+
+  const ct=counts(board);
+  const cpuMode=el("mode").value==="cpu";
+
+  el("level").style.display=cpuMode?"inline-block":"none";
+
+  const blackName=cpuMode?(humanColor===BLACK?"あなた":"CPU"):"黒";
+  const whiteName=cpuMode?(humanColor===WHITE?"あなた":"CPU"):"白";
+
+  el("blackPlayer").innerHTML=`<span class="disc-icon black"></span>${blackName}：${ct.black}`;
+  el("whitePlayer").innerHTML=`<span class="disc-icon white"></span>${whiteName}：${ct.white}`;
+
+  el("blackPlayer").classList.toggle("active",turn===BLACK&&!gameOver);
+  el("whitePlayer").classList.toggle("active",turn===WHITE&&!gameOver);
+
+  updateAdvantageDisplay();
+  updateUndoButton();
+
+  if(!gameOver&&!thinking){
+    if(cpuMode){
+      el("message").textContent=turn===humanColor?"あなたの番です":"CPUの番です";
+    }else{
+      el("message").textContent=turn===BLACK?"黒の番です":"白の番です";
+    }
+  }
 }
 
-document
-.getElementById("resetBtn")
-.addEventListener("click", initGame);
+// ---------------- 初期化 ----------------
 
-initGame();
+function restart(){
+  gameId++;
+  if(timer!==null){
+    clearTimeout(timer);
+    timer=null;
+  }
 
+  board=newBoard();
+  gameOver=false;
+  thinking=false;
+  turn=BLACK;
+  undoHistory=[];
+  window.__prevBoard=null;
+
+  if(el("mode").value==="cpu"){
+    if(selectedHumanColor==="black") humanColor=BLACK;
+    else if(selectedHumanColor==="white") humanColor=WHITE;
+    else humanColor=Math.random()<0.5?BLACK:WHITE;
+    cpuColor=-humanColor;
+  }else{
+    humanColor=BLACK;
+    cpuColor=WHITE;
+  }
+
+  agentMain.trace=[];
+  render();
+
+  if(el("mode").value==="cpu"&&turn===cpuColor){
+    saveUndoSnapshot();
+    scheduleCpu();
+  }
+}
+
+el("mode").addEventListener("change",restart);
+el("level").addEventListener("change",restart);
+el("menuMode").addEventListener("change",syncMenuOptions);
+
+loadLearning();
+syncMenuOptions();
 </script>
-
 </body>
 </html>
