@@ -1,1081 +1,194 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Count sheep</title>
-    <!-- Google Fonts for gentle typography -->
-    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-touch-callout: none;
-        }
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            font-family: 'Zen Maru Gothic', sans-serif;
-            background: #0f172a;
-        }
-
-        #app-container {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            cursor: pointer;
-            overflow: hidden;
-        }
-
-        /* Sky Layer with smooth CSS transition */
-        .sky {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 68%;
-            background: linear-gradient(to bottom, #7dd3fc, #bae6fd, #e0f2fe);
-            transition: background 0.5s ease-out;
-            z-index: 1;
-        }
-
-        /* Starry sky layer for night */
-        .stars-canvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 68%;
-            z-index: 2;
-            opacity: 0;
-            transition: opacity 0.5s ease-out;
-            pointer-events: none;
-        }
-
-        .cloud {
-            position: absolute;
-            background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.7) 60%, rgba(255,255,255,0) 100%);
-            border-radius: 100px;
-            filter: blur(4px);
-            animation: floatCloud linear infinite;
-            z-index: 3;
-            pointer-events: none;
-        }
-        @keyframes floatCloud {
-            from { transform: translateX(-200px); }
-            to { transform: translateX(calc(100vw + 200px)); }
-        }
-
-        .meadow-back {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 36%;
-            background: linear-gradient(to bottom, #86efac, #4ade80);
-            transition: background 0.5s ease-out;
-            z-index: 4;
-            border-radius: 50% 50% 0 0 / 15% 15% 0 0;
-        }
-        .meadow-front {
-            position: absolute;
-            bottom: -20px;
-            left: -5%;
-            width: 110%;
-            height: 28%;
-            background: linear-gradient(to bottom, #22c55e, #15803d);
-            transition: background 0.5s ease-out;
-            z-index: 6;
-            border-radius: 50% 50% 0 0 / 25% 25% 0 0;
-            box-shadow: inset 0 15px 25px rgba(0,0,0,0.15);
-        }
-
-        .fence-container {
-            position: absolute;
-            bottom: 22%;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 160px;
-            height: 90px;
-            z-index: 5;
-            cursor: pointer;
-            transition: height 0.3s ease, bottom 0.3s ease, transform 0.1s ease;
-        }
-        .fence-container:hover {
-            transform: translateX(-50%) scale(1.03);
-        }
-
-        .header-panel {
-            position: relative;
-            z-index: 20;
-            margin-top: 45px;
-            text-align: center;
-            pointer-events: none;
-        }
-        .message-display {
-            font-size: 1.3rem;
-            color: #1e293b;
-            opacity: 0.9;
-            height: 1.8em;
-            text-shadow: 0 1px 3px rgba(255,255,255,0.7);
-            font-weight: 700;
-        }
-
-        .animal {
-            position: absolute;
-            bottom: 24%;
-            width: 90px;
-            height: 70px;
-            z-index: 12;
-            cursor: pointer;
-            will-change: transform, left, bottom;
-            filter: drop-shadow(0 6px 12px rgba(0,0,0,0.18));
-            transition: transform 0.1s ease;
-        }
-        .animal:hover {
-            transform: scale(1.05);
-        }
-
-        .animal.giant {
-            width: 270px;
-            height: 210px;
-            filter: drop-shadow(0 15px 25px rgba(0,0,0,0.25));
-            z-index: 13;
-        }
-        .animal.giant:hover {
-            transform: scale(1.03);
-        }
-
-        .animal.super-giant {
-            width: 420px;
-            height: 330px;
-            filter: drop-shadow(0 20px 35px rgba(0,0,0,0.3));
-            z-index: 14;
-        }
-        .animal.super-giant:hover {
-            transform: scale(1.02);
-        }
-
-        @keyframes surpriseShake {
-            0% { transform: translate(0, 0) rotate(0deg) scale(1); }
-            20% { transform: translate(-3px, -8px) rotate(-8deg) scale(1.1); }
-            40% { transform: translate(3px, 4px) rotate(8deg) scale(1.1); }
-            60% { transform: translate(-3px, -4px) rotate(-4deg) scale(1.1); }
-            80% { transform: translate(3px, 2px) rotate(4deg) scale(1.05); }
-            100% { transform: translate(0, 0) rotate(0deg) scale(1); }
-        }
-        .animal.surprised {
-            animation: surpriseShake 0.3s ease infinite !important;
-        }
-
-        @keyframes dashBounce {
-            0%, 100% { transform: translateY(0) scale(1, 0.95); }
-            50% { transform: translateY(-8px) scale(0.95, 1.05); }
-        }
-        .animal.dashing {
-            animation: dashBounce 0.2s ease infinite !important;
-        }
-
-        @keyframes speechBubblePop {
-            0% {
-                opacity: 0;
-                transform: translate(-50%, 12px) scale(0.6);
-            }
-            20% {
-                opacity: 1;
-                transform: translate(-50%, 0) scale(1.05);
-            }
-            30% {
-                transform: translate(-50%, 0) scale(1);
-            }
-            85% {
-                opacity: 1;
-                transform: translate(-50%, -12px) scale(1);
-            }
-            100% {
-                opacity: 0;
-                transform: translate(-50%, -24px) scale(0.9);
-            }
-        }
-
-        .speech-bubble {
-            position: absolute;
-            bottom: 78px;
-            left: 45px;
-            background: #ffffff;
-            color: #0f172a;
-            font-size: 1.15rem;
-            font-weight: 700;
-            padding: 8px 18px;
-            border-radius: 20px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
-            white-space: nowrap;
-            pointer-events: none;
-            z-index: 15;
-            animation: speechBubblePop 2.2s ease forwards;
-            border: 2px solid #e2e8f0;
-            letter-spacing: 0.03em;
-        }
-
-        .speech-bubble::after {
-            content: '';
-            position: absolute;
-            bottom: -8px;
-            left: 50%;
-            transform: translateX(-50%);
-            border-width: 8px 7px 0;
-            border-style: solid;
-            border-color: #ffffff transparent;
-            display: block;
-            width: 0;
-        }
-
-        .animal.giant .speech-bubble {
-            bottom: 220px;
-            left: 135px;
-            font-size: 1.6rem;
-            padding: 12px 24px;
-        }
-
-        .animal.super-giant .speech-bubble {
-            bottom: 340px;
-            left: 210px;
-            font-size: 2rem;
-            padding: 16px 32px;
-        }
-    </style>
-</head>
-<body id="body">
-
-    <div id="app-container" onclick="handleBackgroundClick(event)">
-        <!-- Header Panel (Guidance only) -->
-        <div class="header-panel">
-            <div class="message-display" id="message"></div>
-        </div>
-
-        <!-- Sky and Stars -->
-        <div class="sky" id="sky"></div>
-        <canvas class="stars-canvas" id="starsCanvas"></canvas>
-
-        <!-- Wooden Fence SVG (Clickable) -->
-        <div class="fence-container" id="fenceContainer" onclick="handleFenceClick(event)">
-            <svg id="fenceSvg" width="160" height="90" viewBox="0 0 160 90" fill="none" xmlns="http://www.w3.org/2000/svg" style="transition: height 0.3s ease;">
-                <!-- Posts -->
-                <rect id="post1" x="15" y="5" width="16" height="85" rx="4" fill="url(#woodGrad)" stroke="#451a03" stroke-width="1.5" style="transition: y 0.3s ease, height 0.3s ease;"/>
-                <rect id="post2" x="72" y="2" width="16" height="88" rx="4" fill="url(#woodGrad)" stroke="#451a03" stroke-width="1.5" style="transition: y 0.3s ease, height 0.3s ease;"/>
-                <rect id="post3" x="129" y="5" width="16" height="85" rx="4" fill="url(#woodGrad)" stroke="#451a03" stroke-width="1.5" style="transition: y 0.3s ease, height 0.3s ease;"/>
-                <!-- Rails -->
-                <rect id="rail1" x="5" y="22" width="150" height="12" rx="3" fill="url(#woodGradRail)" stroke="#451a03" stroke-width="1.5" style="transition: y 0.3s ease;"/>
-                <rect id="rail2" x="5" y="58" width="150" height="12" rx="3" fill="url(#woodGradRail)" stroke="#451a03" stroke-width="1.5" style="transition: y 0.3s ease;"/>
-                <line id="line1" x1="20" y1="10" x2="20" y2="80" stroke="#78350f" stroke-width="2" stroke-linecap="round" opacity="0.6" style="transition: y2 0.3s ease;"/>
-                <line id="line2" x1="77" y1="8" x2="77" y2="82" stroke="#78350f" stroke-width="2" stroke-linecap="round" opacity="0.6" style="transition: y2 0.3s ease;"/>
-                <line id="line3" x1="134" y1="10" x2="134" y2="80" stroke="#78350f" stroke-width="2" stroke-linecap="round" opacity="0.6" style="transition: y2 0.3s ease;"/>
-                
-                <defs>
-                    <linearGradient id="woodGrad" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stop-color="#92400e"/>
-                        <stop offset="50%" stop-color="#b45309"/>
-                        <stop offset="100%" stop-color="#78350f"/>
-                    </linearGradient>
-                    <linearGradient id="woodGradRail" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#b45309"/>
-                        <stop offset="50%" stop-color="#92400e"/>
-                        <stop offset="100%" stop-color="#78350f"/>
-                    </linearGradient>
-                </defs>
-            </svg>
-        </div>
-
-        <!-- Layered Meadows -->
-        <div class="meadow-back" id="meadowBack"></div>
-        <div class="meadow-front" id="meadowFront"></div>
-    </div>
-
-    <script>
-        const starsCanvas = document.getElementById('starsCanvas');
-        const sCtx = starsCanvas.getContext('2d');
-        let stars = [];
-
-        function resizeStars() {
-            starsCanvas.width = window.innerWidth;
-            starsCanvas.height = window.innerHeight * 0.68;
-            initStars();
-        }
-
-        function initStars() {
-            stars = [];
-            const count = Math.floor((starsCanvas.width * starsCanvas.height) / 3500);
-            for (let i = 0; i < count; i++) {
-                stars.push({
-                    x: Math.random() * starsCanvas.width,
-                    y: Math.random() * starsCanvas.height,
-                    radius: Math.random() * 1.5 + 0.5,
-                    alpha: Math.random(),
-                    speed: Math.random() * 0.02 + 0.005
-                });
-            }
-        }
-        window.addEventListener('resize', resizeStars);
-        resizeStars();
-
-        function drawStars(nightProgress) {
-            sCtx.clearRect(0, 0, starsCanvas.width, starsCanvas.height);
-            if (nightProgress <= 0) return;
-            
-            sCtx.fillStyle = `rgba(255, 255, 255, ${nightProgress})`;
-            stars.forEach(star => {
-                star.alpha += star.speed;
-                if (star.alpha > 1 || star.alpha < 0.2) star.speed *= -1;
-                sCtx.globalAlpha = star.alpha * nightProgress;
-                sCtx.beginPath();
-                sCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-                sCtx.fill();
-            });
-            sCtx.globalAlpha = 1.0;
-        }
-
-        const skyEl = document.getElementById('sky');
-        function createClouds() {
-            for (let i = 0; i < 5; i++) {
-                const cloud = document.createElement('div');
-                cloud.className = 'cloud';
-                const width = 120 + Math.random() * 100;
-                const height = 40 + Math.random() * 25;
-                cloud.style.width = `${width}px`;
-                cloud.style.height = `${height}px`;
-                cloud.style.top = `${Math.random() * 50}%`;
-                cloud.style.left = `${Math.random() * -200}px`;
-                const duration = 40 + Math.random() * 30;
-                cloud.style.animationDuration = `${duration}s`;
-                cloud.style.animationDelay = `${Math.random() * duration}s`;
-                skyEl.appendChild(cloud);
-            }
-        }
-        createClouds();
-
-        const skyStages = [
-            { r: 253, g: 186, b: 116 }, // 夕方
-            { r: 125, g: 211, b: 252 }, // 昼
-            { r: 244, g: 63,  b: 94  }, // 夕暮れ
-            { r: 15,  g: 23,  b: 42  }  // 夜
-        ];
-
-        const meadowBackStages = [
-            { r: 134, g: 239, b: 172 },
-            { r: 134, g: 239, b: 172 },
-            { r: 180, g: 83,  b: 9   },
-            { r: 15,  g: 23,  b: 42  }
-        ];
-
-        const meadowFrontStages = [
-            { r: 34,  g: 197, b: 94  },
-            { r: 34,  g: 197, b: 94  },
-            { r: 120, g: 53,  b: 15  },
-            { r: 5,   g: 46,  b: 22  }
-        ];
-
-        let envCycleProgress = 0;
-        const cycleDuration = 120000;
-        let lastEnvTime = performance.now();
-
-        function updateEnvironment(currentTime) {
-            const dt = currentTime - lastEnvTime;
-            lastEnvTime = currentTime;
-            envCycleProgress = (envCycleProgress + dt / cycleDuration) % 1;
-
-            const totalStages = skyStages.length;
-            const scaled = envCycleProgress * totalStages;
-            const index = Math.floor(scaled);
-            const nextIndex = (index + 1) % totalStages;
-            const factor = scaled - index;
-
-            const skyColor = interpolateColor(skyStages[index], skyStages[nextIndex], factor);
-            const medBackColor = interpolateColor(meadowBackStages[index], meadowBackStages[nextIndex], factor);
-            const medFrontColor = interpolateColor(meadowFrontStages[index], meadowFrontStages[nextIndex], factor);
-
-            skyEl.style.background = `linear-gradient(to bottom, rgb(${skyColor.r}, ${skyColor.g}, ${skyColor.b}), rgba(${skyColor.r}, ${skyColor.g}, ${skyColor.b}, 0.85))`;
-            document.getElementById('meadowBack').style.background = `linear-gradient(to bottom, rgb(${medBackColor.r}, ${medBackColor.g}, ${medBackColor.b}), rgba(${medBackColor.r}, ${medBackColor.g}, ${medBackColor.b}, 0.9))`;
-            document.getElementById('meadowFront').style.background = `linear-gradient(to bottom, rgb(${medFrontColor.r}, ${medFrontColor.g}, ${medFrontColor.b}), rgb(${medFrontColor.r * 0.7}, ${medFrontColor.g * 0.7}, ${medFrontColor.b * 0.7}))`;
-
-            let nightFactor = 0;
-            if (index === 3) nightFactor = 1 - factor;
-            if (index === 2) nightFactor = factor;
-            drawStars(nightFactor);
-
-            requestAnimationFrame(updateEnvironment);
-        }
-        requestAnimationFrame(updateEnvironment);
-
-        function interpolateColor(c1, c2, factor) {
-            return {
-                r: Math.round(c1.r + (c2.r - c1.r) * factor),
-                g: Math.round(c1.g + (c2.g - c1.g) * factor),
-                b: Math.round(c1.b + (c2.b - c1.b) * factor)
-            };
-        }
-
-        let fenceLevel = 1; 
-        let uncleSpawnTimer = null; 
-
-        function handleFenceClick(event) {
-            event.stopPropagation();
-
-            if (uncleSpawnTimer) {
-                clearTimeout(uncleSpawnTimer);
-                uncleSpawnTimer = null;
-            }
-
-            if (fenceLevel === 1) {
-                fenceLevel = 2;
-            } else if (fenceLevel === 2) {
-                fenceLevel = 3;
-            } else if (fenceLevel === 3) {
-                fenceLevel = 3;
-            }
-
-            updateFenceAppearance();
-
-            if (fenceLevel === 2 || fenceLevel === 3) {
-                uncleSpawnTimer = setTimeout(() => {
-                    spawnUncleToWork();
-                }, 10000); 
-            }
-        }
-
-        const fenceContainerEl = document.getElementById('fenceContainer');
-        const fenceSvgEl = document.getElementById('fenceSvg');
-        const post1 = document.getElementById('post1');
-        const post2 = document.getElementById('post2');
-        const post3 = document.getElementById('post3');
-        const rail1 = document.getElementById('rail1');
-        const rail2 = document.getElementById('rail2');
-        const line1 = document.getElementById('line1');
-        const line2 = document.getElementById('line2');
-        const line3 = document.getElementById('line3');
-
-        function updateFenceAppearance() {
-            if (fenceLevel === 1) {
-                fenceContainerEl.style.height = '90px';
-                fenceContainerEl.style.bottom = '22%';
-                fenceSvgEl.setAttribute('viewBox', '0 0 160 90');
-                fenceSvgEl.setAttribute('height', '90');
-                
-                post1.setAttribute('y', '5'); post1.setAttribute('height', '85');
-                post2.setAttribute('y', '2'); post2.setAttribute('height', '88');
-                post3.setAttribute('y', '5'); post3.setAttribute('height', '85');
-                
-                rail1.setAttribute('y', '22');
-                rail2.setAttribute('y', '58');
-
-                line1.setAttribute('y2', '80');
-                line2.setAttribute('y2', '82');
-                line3.setAttribute('y2', '80');
-            } else if (fenceLevel === 2) {
-                fenceContainerEl.style.height = '135px';
-                fenceContainerEl.style.bottom = '22%';
-                fenceSvgEl.setAttribute('viewBox', '0 0 160 135');
-                fenceSvgEl.setAttribute('height', '135');
-                
-                post1.setAttribute('y', '0'); post1.setAttribute('height', '135');
-                post2.setAttribute('y', '0'); post2.setAttribute('height', '135');
-                post3.setAttribute('y', '0'); post3.setAttribute('height', '135');
-                
-                rail1.setAttribute('y', '35');
-                rail2.setAttribute('y', '90');
-
-                line1.setAttribute('y2', '125');
-                line2.setAttribute('y2', '125');
-                line3.setAttribute('y2', '125');
-            } else if (fenceLevel === 3) {
-                fenceContainerEl.style.height = '200px';
-                fenceContainerEl.style.bottom = '22%';
-                fenceSvgEl.setAttribute('viewBox', '0 0 160 200');
-                fenceSvgEl.setAttribute('height', '200');
-                
-                post1.setAttribute('y', '-10'); post1.setAttribute('height', '210');
-                post2.setAttribute('y', '-15'); post2.setAttribute('height', '215');
-                post3.setAttribute('y', '-10'); post3.setAttribute('height', '210');
-                
-                rail1.setAttribute('y', '50');
-                rail2.setAttribute('y', '140');
-
-                line1.setAttribute('y2', '190');
-                line2.setAttribute('y2', '195');
-                line3.setAttribute('y2', '190');
-            }
-        }
-
-        let sheepCount = 0;
-        let pigCount = 0;
-        let horseCount = 0;
-        let cowCount = 0;
-        let uncleCount = 0;
-
-        const messageEl = document.getElementById('message');
-        const appContainer = document.getElementById('app-container');
-
-        // 初回起動時にもすぐに1匹出す & 定期生成
-        setTimeout(() => {
-            spawnAnimal();
-        }, 500);
-
-        setInterval(() => {
-            spawnAnimal();
-        }, 6000);
-
-        function handleBackgroundClick(event) {
-            spawnAnimal();
-        }
-
-        function spawnUncleToWork() {
-            if (fenceLevel === 1) return;
-
-            const screenWidth = window.innerWidth;
-            const startX = screenWidth + 200;
-            const targetX = screenWidth * 0.55;
-
-            const uncle = document.createElement('div');
-            uncle.className = 'animal';
-            uncle.style.left = `${startX}px`;
-            uncle.style.bottom = '24%';
-
-            uncle.innerHTML = `
-                <div style="width: 85px; height: 95px;">
-                    <svg width="85" height="95" viewBox="0 0 90 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="33" y="48" width="24" height="32" fill="#334155" rx="4"/>
-                        <path d="M37 48 L37 58 L53 58 L53 48 Z" fill="#94A3B8"/>
-                        <circle cx="45" cy="34" r="12" fill="#FDE68A"/>
-                        <path d="M30 26 Q45 20 60 26 L58 30 C50 27 40 27 32 30 Z" fill="#475569"/>
-                        <rect x="35" y="80" width="7" height="15" rx="3.5" fill="#1E293B"/>
-                        <rect x="48" y="80" width="7" height="15" rx="3.5" fill="#1E293B"/>
-                        <text x="30" y="38" font-size="8">🔧</text>
-                    </svg>
-                </div>
-            `;
-            appContainer.appendChild(uncle);
-
-            const walkDuration = 3000;
-            const walkStartTime = performance.now();
-
-            function animateUncleWalk(time) {
-                const elapsed = time - walkStartTime;
-                const progress = Math.min(elapsed / walkDuration, 1);
-
-                const currentX = startX + (targetX - startX) * progress;
-                uncle.style.left = `${currentX}px`;
-
-                if (progress < 1) {
-                    requestAnimationFrame(animateUncleWalk);
-                } else {
-                    performUncleWork(uncle);
-                }
-            }
-            requestAnimationFrame(animateUncleWalk);
-        }
-
-        function performUncleWork(uncleEl) {
-            uncleCount++;
-            const bubble = document.createElement('div');
-            bubble.className = 'speech-bubble';
-            
-            const uncleSpeechPatterns = [
-                `もー、高さを変えないでよ…`,
-                `こらこら、勝手に高くしないで！`,
-                `やれやれ、また直さなくちゃ…`,
-                `もう、いたずらしないでよね`,
-                `トントンカンカン…ったくもう！`
-            ];
-            bubble.textContent = uncleSpeechPatterns[Math.floor(Math.random() * uncleSpeechPatterns.length)];
-            uncleEl.appendChild(bubble);
-
-            fenceLevel = 1;
-            updateFenceAppearance();
-
-            setTimeout(() => {
-                bubble.remove();
-                const screenWidth = window.innerWidth;
-                const startX = parseFloat(uncleEl.style.left);
-                const exitX = screenWidth + 200;
-                const exitDuration = 2500;
-                const exitStartTime = performance.now();
-
-                function animateUncleExit(time) {
-                    const elapsed = time - exitStartTime;
-                    const progress = Math.min(elapsed / exitDuration, 1);
-
-                    const currentX = startX + (exitX - startX) * progress;
-                    uncleEl.style.left = `${currentX}px`;
-
-                    if (progress < 1) {
-                        requestAnimationFrame(animateUncleExit);
-                    } else {
-                        uncleEl.remove();
-                    }
-                }
-                requestAnimationFrame(animateUncleExit);
-            }, 2000);
-        }
-
-        function spawnAnimal() {
-            const screenWidth = window.innerWidth;
-            const startX = -200;
-            const endX = screenWidth + 200;
-
-            const animal = document.createElement('div');
-            animal.className = 'animal';
-            animal.style.left = `${startX}px`;
-
-            let duration = 7500 + Math.random() * 3000;
-            let jumpHeight = 120 + Math.random() * 40;
-            if (fenceLevel === 2) jumpHeight = 170 + Math.random() * 30;
-            if (fenceLevel === 3) jumpHeight = 240 + Math.random() * 40;
-
-            const jumpCenterOffset = (Math.random() - 0.5) * 0.06;
-            const jumpStart = 0.35 + jumpCenterOffset;
-            const jumpEnd = jumpStart + 0.24;
-            const jumpPeak = jumpStart + 0.12;
-
-            const isSuperGiantSheep = Math.random() < 0.0001; 
-            const isGiantSheep = !isSuperGiantSheep && (Math.random() < 0.001); 
-            
-            let stumbleRate = 0.002;
-            if (fenceLevel === 2) stumbleRate = 0.02;
-            if (fenceLevel === 3) stumbleRate = 0.20;
-
-            const isStumbler = !isSuperGiantSheep && !isGiantSheep && (Math.random() < stumbleRate);
-
-            const isWalker = !isSuperGiantSheep && !isGiantSheep && !isStumbler && (Math.random() < 0.02);
-            if (isWalker) {
-                animal.isWalker = true;
-                duration = 10000;
-            }
-
-            let animalType = 'sheep';
-            if (isSuperGiantSheep) {
-                animalType = 'superGiantSheep';
-                animal.classList.add('super-giant');
-                duration = 14000;
-            } else if (isGiantSheep) {
-                animalType = 'giantSheep';
-                animal.classList.add('giant');
-                duration = 11000;
-            } else if (!isWalker) {
-                const randType = Math.random();
-                if (randType < 0.01) {
-                    animalType = 'horse';
-                } else if (randType < 0.02) {
-                    animalType = 'cow';
-                } else if (randType < 0.03) {
-                    animalType = 'pig';
-                }
-            }
-
-            animal.animalType = animalType;
-
-            if (isStumbler) {
-                animal.isStumbler = true;
-            }
-
-            let animalInnerSvg = '';
-
-            if (animalType === 'superGiantSheep') {
-                animalInnerSvg = `
-                    <svg width="420" height="330" viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse cx="50" cy="48" rx="30" ry="22" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
-                        <circle cx="32" cy="38" r="13" fill="#FFFFFF"/><circle cx="62" cy="36" r="14" fill="#FFFFFF"/>
-                        <circle cx="48" cy="30" r="15" fill="#FFFFFF"/><circle cx="34" cy="54" r="13" fill="#FFFFFF"/>
-                        <circle cx="64" cy="52" r="13" fill="#FFFFFF"/><circle cx="25" cy="45" r="10" fill="#FFFFFF"/>
-                        <rect x="32" y="64" width="6" height="13" rx="3" fill="#0F172A"/><rect x="42" y="66" width="6" height="11" rx="3" fill="#0F172A"/>
-                        <rect x="58" y="66" width="6" height="11" rx="3" fill="#0F172A"/><rect x="68" y="64" width="6" height="13" rx="3" fill="#0F172A"/>
-                        <ellipse cx="78" cy="40" rx="11" ry="10" fill="#0F172A"/><ellipse cx="85" cy="42" rx="5" ry="6" fill="#020617"/>
-                        <path d="M83 39 Q85 41 87 39" stroke="#E2E8F0" stroke-width="1.5" stroke-linecap="round"/>
-                        <ellipse cx="73" cy="32" rx="4" ry="7" transform="rotate(25 73 32)" fill="#0F172A"/>
-                        <path d="M70 26 L74 17 L78 23 L82 15 L86 23 L90 17 L94 26 Z" fill="#FACC15" stroke="#EAB308" stroke-width="1"/>
-                        <circle cx="74" cy="16" r="2" fill="#EF4444"/><circle cx="82" cy="14" r="2.5" fill="#3B82F6"/><circle cx="90" cy="16" r="2" fill="#10B981"/>
-                        <text x="70" y="11" fill="#FDE047" font-size="7" font-weight="bold" font-family="sans-serif">🌟 SUPREME 🌟</text>
-                    </svg>
-                `;
-            } else if (animalType === 'giantSheep') {
-                animalInnerSvg = `
-                    <svg width="270" height="210" viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse cx="50" cy="48" rx="30" ry="22" fill="#EEF2F6" stroke="#94A3B8" stroke-width="1.5"/>
-                        <circle cx="32" cy="38" r="13" fill="#EEF2F6"/><circle cx="62" cy="36" r="14" fill="#EEF2F6"/>
-                        <circle cx="48" cy="30" r="15" fill="#EEF2F6"/><circle cx="34" cy="54" r="13" fill="#EEF2F6"/>
-                        <circle cx="64" cy="52" r="13" fill="#EEF2F6"/><circle cx="25" cy="45" r="10" fill="#EEF2F6"/>
-                        <rect x="32" y="64" width="6" height="13" rx="3" fill="#1E293B"/><rect x="42" y="66" width="6" height="11" rx="3" fill="#1E293B"/>
-                        <rect x="58" y="66" width="6" height="11" rx="3" fill="#1E293B"/><rect x="68" y="64" width="6" height="13" rx="3" fill="#1E293B"/>
-                        <ellipse cx="78" cy="40" rx="11" ry="10" fill="#0F172A"/><ellipse cx="85" cy="42" rx="5" ry="6" fill="#020617"/>
-                        <path d="M83 39 Q85 41 87 39" stroke="#E2E8F0" stroke-width="1.5" stroke-linecap="round"/>
-                        <ellipse cx="73" cy="32" rx="4" ry="7" transform="rotate(25 73 32)" fill="#1E293B"/>
-                        <path d="M72 26 L75 19 L78 24 L82 18 L86 24 L89 19 L92 26 Z" fill="#FACC15" stroke="#CA8A04" stroke-width="1"/>
-                        <circle cx="75" cy="18" r="1.5" fill="#EF4444"/><circle cx="82" cy="17" r="1.5" fill="#3B82F6"/><circle cx="89" cy="18" r="1.5" fill="#10B981"/>
-                        <text x="75" y="14" fill="#EAB308" font-size="8" font-weight="bold" font-family="sans-serif">👑KING</text>
-                    </svg>
-                `;
-            } else if (animalType === 'horse') {
-                animalInnerSvg = `
-                    <svg width="100" height="75" viewBox="0 0 110 85" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse cx="55" cy="52" rx="30" ry="18" fill="#B45309" stroke="#78350F" stroke-width="1.5"/>
-                        <rect x="35" y="66" width="6" height="15" rx="3" fill="#78350F"/><rect x="45" y="66" width="6" height="15" rx="3" fill="#78350F"/>
-                        <rect x="62" y="66" width="6" height="15" rx="3" fill="#78350F"/><rect x="72" y="66" width="6" height="15" rx="3" fill="#78350F"/>
-                        <path d="M72 48 L86 28 L94 32 L80 54 Z" fill="#B45309" stroke="#78350F" stroke-width="1.5"/>
-                        <ellipse cx="90" cy="28" rx="10" ry="7" transform="rotate(20 90 28)" fill="#B45309" stroke="#78350F" stroke-width="1.5"/>
-                        <path d="M74 42 L80 32 L78 50 Z" fill="#451A03"/><path d="M84 22 L88 27 L82 27 Z" fill="#78350F"/>
-                        <circle cx="93" cy="26" r="1.5" fill="#1F2937"/><text x="80" y="16" fill="#B45309" font-size="9" font-weight="bold" font-family="sans-serif">ヒヒーン</text>
-                    </svg>
-                `;
-            } else if (animalType === 'cow') {
-                animalInnerSvg = `
-                    <svg width="100" height="75" viewBox="0 0 110 85" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse cx="55" cy="52" rx="32" ry="20" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
-                        <path d="M35 38 Q42 34 45 42 Q40 50 35 45 Z" fill="#1E293B"/><path d="M62 45 Q70 42 68 55 Q58 58 60 48 Z" fill="#1E293B"/>
-                        <rect x="35" y="68" width="6" height="12" rx="3" fill="#1E293B"/><rect x="46" y="70" width="6" height="10" rx="3" fill="#1E293B"/>
-                        <rect x="58" y="70" width="6" height="10" rx="3" fill="#1E293B"/><rect x="69" y="68" width="6" height="12" rx="3" fill="#1E293B"/>
-                        <ellipse cx="82" cy="44" rx="12" ry="10" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
-                        <path d="M76 38 L80 34 L84 38 Z" fill="#1E293B"/><ellipse cx="89" cy="46" rx="5" ry="4" fill="#F472B6" stroke="#DB2777" stroke-width="1"/>
-                        <circle cx="87" cy="45" r="0.8" fill="#1E293B"/><circle cx="91" cy="45" r="0.8" fill="#1E293B"/><circle cx="84" cy="41" r="1.5" fill="#1E293B"/>
-                        <path d="M78 35 L76 29 L80 33 Z" fill="#CBD5E1" stroke="#64748B" stroke-width="1"/><path d="M85 35 L87 29 L83 33 Z" fill="#CBD5E1" stroke="#64748B" stroke-width="1"/>
-                        <text x="80" y="20" fill="#334155" font-size="9" font-weight="bold" font-family="sans-serif">モー</text>
-                    </svg>
-                `;
-            } else if (animalType === 'pig') {
-                animalInnerSvg = `
-                    <svg width="90" height="70" viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse cx="50" cy="50" rx="32" ry="24" fill="#F472B6" stroke="#DB2777" stroke-width="1.5"/>
-                        <circle cx="28" cy="38" r="8" fill="#F472B6"/><circle cx="72" cy="38" r="8" fill="#F472B6"/>
-                        <rect x="30" y="66" width="6" height="11" rx="3" fill="#BE185D"/><rect x="42" y="68" width="6" height="9" rx="3" fill="#BE185D"/>
-                        <rect x="54" y="68" width="6" height="9" rx="3" fill="#BE185D"/><rect x="66" y="66" width="6" height="11" rx="3" fill="#BE185D"/>
-                        <ellipse cx="78" cy="46" rx="13" ry="12" fill="#F472B6" stroke="#DB2777" stroke-width="1.5"/>
-                        <ellipse cx="84" cy="48" rx="6" ry="4" fill="#FB7185" stroke="#E11D48" stroke-width="1"/>
-                        <circle cx="82" cy="47" r="0.8" fill="#881337"/><circle cx="86" cy="47" r="0.8" fill="#881337"/><circle cx="82" cy="40" r="1.5" fill="#881337"/>
-                        <path d="M70 34 L78 27 L74 37 Z" fill="#DB2777"/><path d="M84 33 L89 25 L83 34 Z" fill="#DB2777"/>
-                        <text x="83" y="24" fill="#DB2777" font-size="9" font-family="sans-serif">ブヒ</text>
-                    </svg>
-                `;
-            } else {
-                const isRare = Math.random() < (1 / 15);
-                if (isRare) {
-                    animalInnerSvg = `
-                        <svg width="90" height="70" viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <ellipse cx="50" cy="48" rx="30" ry="22" fill="#FEF08A" stroke="#EAB308" stroke-width="1.5"/>
-                            <circle cx="32" cy="38" r="13" fill="#FEF08A"/><circle cx="62" cy="36" r="14" fill="#FEF08A"/>
-                            <circle cx="48" cy="30" r="15" fill="#FEF08A"/><circle cx="34" cy="54" r="13" fill="#FEF08A"/>
-                            <circle cx="64" cy="52" r="13" fill="#FEF08A"/><circle cx="25" cy="45" r="10" fill="#FEF08A"/>
-                            <path d="M45 20 L47 25 L52 27 L47 29 L45 34 L43 29 L38 27 L43 25 Z" fill="#FACC15"/>
-                            <rect x="32" y="64" width="6" height="13" rx="3" fill="#713F12"/><rect x="42" y="66" width="6" height="11" rx="3" fill="#713F12"/>
-                            <rect x="58" y="66" width="6" height="11" rx="3" fill="#713F12"/><rect x="68" y="64" width="6" height="13" rx="3" fill="#713F12"/>
-                            <ellipse cx="78" cy="40" rx="11" ry="10" fill="#78350F"/><ellipse cx="85" cy="42" rx="5" ry="6" fill="#451A03"/>
-                            <path d="M83 39 Q85 41 87 39" stroke="#FDE047" stroke-width="1.5" stroke-linecap="round"/>
-                            <ellipse cx="73" cy="32" rx="4" ry="7" transform="rotate(25 73 32)" fill="#92400E"/>
-                            <text x="82" y="24" fill="#EAB308" font-size="10" font-family="sans-serif">★</text>
-                        </svg>`;
-                } else {
-                    animalInnerSvg = `
-                        <svg width="90" height="70" viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <ellipse cx="50" cy="48" rx="30" ry="22" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
-                            <circle cx="32" cy="38" r="13" fill="#F8FAFC"/><circle cx="62" cy="36" r="14" fill="#F8FAFC"/>
-                            <circle cx="48" cy="30" r="15" fill="#F8FAFC"/><circle cx="34" cy="54" r="13" fill="#F8FAFC"/>
-                            <circle cx="64" cy="52" r="13" fill="#F8FAFC"/><circle cx="25" cy="45" r="10" fill="#F8FAFC"/>
-                            <circle cx="45" cy="36" r="6" fill="#FFFFFF"/><circle cx="58" cy="44" r="7" fill="#FFFFFF"/>
-                            <rect x="32" y="64" width="6" height="13" rx="3" fill="#334155"/><rect x="42" y="66" width="6" height="11" rx="3" fill="#334155"/>
-                            <rect x="58" y="66" width="6" height="11" rx="3" fill="#334155"/><rect x="68" y="64" width="6" height="13" rx="3" fill="#334155"/>
-                            <ellipse cx="78" cy="40" rx="11" ry="10" fill="#1E293B"/><ellipse cx="85" cy="42" rx="5" ry="6" fill="#0F172A"/>
-                            <path d="M83 39 Q85 41 87 39" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/>
-                            <ellipse cx="73" cy="32" rx="4" ry="7" transform="rotate(25 73 32)" fill="#334155"/>
-                            <ellipse cx="73" cy="32" rx="2" ry="5" transform="rotate(25 73 32)" fill="#CBD5E1"/>
-                            <text x="82" y="24" fill="#64748B" font-size="10" font-family="sans-serif" opacity="0.8">${animal.isWalker ? 'トコトコ' : 'z'}</text>
-                        </svg>
-                    `;
-                }
-            }
-
-            animal.innerHTML = animalInnerSvg;
-            appContainer.appendChild(animal);
-
-            let isInteracted = false;
-
-            animal.addEventListener('click', (e) => {
-                e.stopPropagation();
-                if (isInteracted) return;
-                isInteracted = true;
-
-                const actionType = Math.random() < 0.5 ? 'flyOut' : 'dash';
-
-                if (actionType === 'flyOut') {
-                    animal.classList.add('surprised');
-                    setReactionMessage(animal.animalType, 'flyOut');
-
-                    const clickFlyTime = performance.now();
-                    const startFlyBottom = parseFloat(animal.style.bottom);
-                    const startFlyLeft = parseFloat(animal.style.left);
-
-                    function animateUpwardFlight(time) {
-                        const elapsed = time - clickFlyTime;
-                        const progress = elapsed / 600;
-
-                        if (progress < 1) {
-                            const upwardOffset = Math.sin(progress * Math.PI * 0.5) * 350;
-                            animal.style.bottom = `${startFlyBottom + upwardOffset}px`;
-                            animal.style.left = `${startFlyLeft + progress * 80}px`;
-                            animal.style.transform = `rotate(${progress * 720}deg) scale(${1 - progress * 0.3})`;
-                            requestAnimationFrame(animateUpwardFlight);
-                        } else {
-                            animal.remove();
-                        }
-                    }
-                    requestAnimationFrame(animateUpwardFlight);
-
-                } else {
-                    animal.classList.add('dashing');
-                    setReactionMessage(animal.animalType, 'dash');
-
-                    const remainingProgress = animalProgress;
-                    const dashStartTime = performance.now();
-                    const startDashX = parseFloat(animal.style.left);
-                    const dashDuration = (1 - remainingProgress) * 2000;
-
-                    function animateDash(time) {
-                        const elapsed = time - dashStartTime;
-                        const progress = Math.min(elapsed / dashDuration, 1);
-
-                        const currentX = startDashX + (endX - startDashX) * progress;
-                        animal.style.left = `${currentX}px`;
-                        animal.style.bottom = `24%`;
-
-                        if (progress < 1) {
-                            requestAnimationFrame(animateDash);
-                        } else {
-                            animal.remove();
-                        }
-                    }
-                    animalProgress = 2.0;
-                    requestAnimationFrame(animateDash);
-                }
-            });
-
-            const startTime = performance.now();
-            let animalProgress = 0;
-
-            function animateAnimal(currentTime) {
-                if (isInteracted && animalProgress >= 2.0) return;
-                if (isInteracted) return;
-
-                const elapsed = currentTime - startTime;
-                animalProgress = Math.min(elapsed / duration, 1);
-
-                const currentX = startX + (endX - startX) * animalProgress;
-                
-                let verticalOffset = 0;
-                let tiltAngle = (Math.sin(animalProgress * Math.PI * 12) * 3);
-
-                let stumbleExtraAngle = 0;
-                let stumbleOffsetY = 0;
-                if (animal.isStumbler && animalProgress >= 0.45 && animalProgress <= 0.60) {
-                    const stProg = (animalProgress - 0.45) / 0.15; 
-                    if (stProg < 0.4) {
-                        stumbleExtraAngle = -45 * (stProg / 0.4);
-                        stumbleOffsetY = -15 * (stProg / 0.4);
-                    } else if (stProg < 0.7) {
-                        stumbleExtraAngle = -45 + (Math.sin(stProg * Math.PI * 15) * 5);
-                        stumbleOffsetY = -15;
-                    } else {
-                        const recoverProg = (stProg - 0.7) / 0.3;
-                        stumbleExtraAngle = -45 * (1 - recoverProg);
-                        stumbleOffsetY = -15 * (1 - recoverProg);
-                    }
-                }
-
-                let walkerDuckOffsetY = 0;
-                let walkerTilt = 0;
-                if (animal.isWalker) {
-                    if (animalProgress >= jumpStart && animalProgress <= jumpEnd) {
-                        walkerDuckOffsetY = -6;
-                        walkerTilt = Math.sin(animalProgress * Math.PI * 25) * 2;
-                    } else {
-                        walkerDuckOffsetY = 0;
-                    }
-                } else {
-                    if (animalProgress >= jumpStart && animalProgress <= jumpEnd) {
-                        const jumpProgress = (animalProgress - jumpStart) / (jumpEnd - jumpStart);
-                        verticalOffset = Math.sin(jumpProgress * Math.PI) * jumpHeight;
-                        tiltAngle = (jumpProgress - 0.5) * 40;
-                    }
-                }
-
-                animal.style.left = `${currentX}px`;
-                animal.style.bottom = `${24 + (verticalOffset / window.innerHeight) * 100 + stumbleOffsetY + walkerDuckOffsetY}%`;
-                animal.style.transform = `rotate(${tiltAngle + stumbleExtraAngle + walkerTilt}deg)`;
-
-                const middleCheckPoint = animal.isWalker ? 0.50 : jumpPeak;
-                if (animalProgress >= middleCheckPoint && !animal.hasCounted) {
-                    animal.hasCounted = true;
-                    if (animal.isWalker) {
-                        showSpeechBubble(animal, 'walker');
-                        messageEl.textContent = "「…あれ？柵の下をくぐっていっちゃった…」";
-                        sheepCount++; 
-                        updateMessage();
-                    } else if (animal.isStumbler) {
-                        showSpeechBubble(animal, 'stumble');
-                        messageEl.textContent = "「いてっ…！柵が高くてつまずいてしまった…」";
-                    } else if (animal.animalType === 'superGiantSheep') {
-                        showSpeechBubble(animal, 'superGiantSheep');
-                        messageEl.textContent = "「……ゴゴゴゴ…（究極の超巨大羊が現れた…!）」";
-                    } else if (animal.animalType === 'giantSheep') {
-                        showSpeechBubble(animal, 'giantSheep');
-                        messageEl.textContent = "「……ゴゴゴ…（伝説の巨大羊が現れた！）」";
-                    } else if (animal.animalType === 'horse') {
-                        horseCount++;
-                        showSpeechBubble(animal, 'horse');
-                    } else if (animal.animalType === 'cow') {
-                        cowCount++;
-                        showSpeechBubble(animal, 'cow');
-                    } else if (animal.animalType === 'pig') {
-                        pigCount++;
-                        showSpeechBubble(animal, 'pig');
-                    } else {
-                        sheepCount++;
-                        showSpeechBubble(animal, 'sheep');
-                        updateMessage();
-                    }
-                }
-
-                if (animalProgress < 1) {
-                    requestAnimationFrame(animateAnimal);
-                } else {
-                    animal.remove();
-                }
-            }
-
-            requestAnimationFrame(animateAnimal);
-        }
-
-        function setReactionMessage(type, action) {
-            if (action === 'flyOut') {
-                if (type === 'superGiantSheep') messageEl.textContent = "「モデーーーーーーッ！？（超巨大羊が空へ飛び立った!）」";
-                else if (type === 'giantSheep') messageEl.textContent = "「モデーーッ！？（巨大羊が空へ飛び立った！）」";
-                else if (type === 'horse') messageEl.textContent = "「ヒヒ〜ン！？（空へ飛び立った！）」";
-                else if (type === 'cow') messageEl.textContent = "「モーッ！？（牛が空へ飛び立った！）」";
-                else if (type === 'pig') messageEl.textContent = "「ブヒッ！？（空へ飛び立った！）」";
-                else messageEl.textContent = "「メェッ！？（空へ飛び立った!）」";
-            } else {
-                if (type === 'superGiantSheep') messageEl.textContent = "「モデーーーッ！超ド級ダッシュ！」";
-                else if (type === 'giantSheep') messageEl.textContent = "「モデーーッ！超高速ダッシュ！」";
-                else if (type === 'horse') messageEl.textContent = "「ヒヒ〜ン！ダッシュ！」";
-                else if (type === 'cow') messageEl.textContent = "「モーッ！ダッシュ！」";
-                else if (type === 'pig') messageEl.textContent = "「ブヒッ！ダッシュ！」";
-                else messageEl.textContent = "「メェッ！ダッシュ！」";
-            }
-        }
-
-        function showSpeechBubble(animalEl, type) {
-            const bubble = document.createElement('div');
-            bubble.className = 'speech-bubble';
-            
-            let randomText = '';
-            if (type === 'walker') {
-                const walkerPatterns = [
-                    `くぐり抜けちゃお...`,
-                    `下を歩いたほうが楽ちん♪`,
-                    `よいしょ、よいしょ...`,
-                    `ジャンプしなくていっか`,
-                    `トコトコ...失礼しますよ...`
-                ];
-                randomText = walkerPatterns[Math.floor(Math.random() * walkerPatterns.length)];
-            } else if (type === 'stumble') {
-                const stumblePatterns = [
-                    `いてっ...`,
-                    `つまずいちゃった...`,
-                    `どてっ...`,
-                    `柵が高すぎるよ...！`,
-                    `あぶないあぶない...`
-                ];
-                randomText = stumblePatterns[Math.floor(Math.random() * stumblePatterns.length)];
-            } else if (type === 'superGiantSheep') {
-                const superGiantPatterns = [
-                    `スプリームシープあらわる...！`,
-                    `宇宙一のねむけ...`,
-                    `もふもふの神...`,
-                    `どどーん！`
-                ];
-                randomText = superGiantPatterns[Math.floor(Math.random() * superGiantPatterns.length)];
-            } else if (type === 'giantSheep') {
-                const giantPatterns = [
-                    `キングシープあらわる...！`,
-                    `ものすごく おおきい...`,
-                    `1000ぴき分のねむけ...`,
-                    `どーん!`
-                ];
-                randomText = giantPatterns[Math.floor(Math.random() * giantPatterns.length)];
-            } else if (type === 'horse') {
-                const horsePatterns = [
-                    `うまが ${horseCount} とう`,
-                    `うまが ${horseCount} ひき`,
-                    `ウマが ${horseCount} 頭`,
-                    `おうまさんが ${horseCount} とう`,
-                    `うま... ${horseCount}とう...`
-                ];
-                randomText = horsePatterns[Math.floor(Math.random() * horsePatterns.length)];
-            } else if (type === 'cow') {
-                const cowPatterns = [
-                    `うしが ${cowCount} とう`,
-                    `うしが ${cowCount} ひき`,
-                    `ウシが ${cowCount} 頭`,
-                    `ホルスタインが ${cowCount} とう`,
-                    `うし... ${cowCount}とう...`
-                ];
-                randomText = cowPatterns[Math.floor(Math.random() * cowPatterns.length)];
-            } else if (type === 'pig') {
-                const pigPatterns = [
-                    `ぶたが ${pigCount} ひき`,
-                    `ぶたが ${pigCount} 匹`,
-                    `ブタが ${pigCount} 頭`,
-                    `ぶちゅじが ${pigCount} ひき...？`,
-                    `ぶた... ${pigCount}ひき...`
-                ];
-                randomText = pigPatterns[Math.floor(Math.random() * pigPatterns.length)];
-            } else {
-                const sheepPatterns = [
-                    `ひつじが ${sheepCount} ひき`,
-                    `ひつじが ${sheepCount} 匹`,
-                    `ひちゅじが ${sheepCount} ひき`,
-                    `ひふじが ${sheepCount} ひき`,
-                    `羊が ${sheepCount} ひき`,
-                    `羊が ${sheepCount} 匹`,
-                    `ひつじ... ${sheepCount}ひき...`
-                ];
-                randomText = sheepPatterns[Math.floor(Math.random() * sheepPatterns.length)];
-            }
-
-            bubble.textContent = randomText;
-            animalEl.appendChild(bubble);
-
-            setTimeout(() => {
-                bubble.remove();
-            }, 2200);
-        }
-
-        function updateMessage() {
-            const messages = [
-                "だんだんまぶたが重くなってきました...",
-                "心地よい風が、心を穏やかにします...",
-                "ゆっくり、深呼吸を繰り返しましょう...",
-                "思考が静かに溶けていきます...",
-                "そのまま, 眠りの世界へ..."
-            ];
-            if (sheepCount % 5 === 0) {
-                const index = (Math.floor(sheepCount / 5) - 1) % messages.length;
-                messageEl.textContent = messages[index];
-            } else {
-                messageEl.textContent = "";
-            }
-        }
-    </script>
-</body>
-</html>
+<html lang="ja"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ひつじを数えよう</title>
+<meta name="claude:search" content="眠れない夜のための、ひつじを数える癒やしのアプリ。柵を跳ぶ羊をタップしたり柵を高くしたりして遊べ、昼夜が移り変わる草原、オルゴールの子守唄、風や虫の音、レア羊の図鑑、スリープタイマーがある。sheep counting, sleep aid, lullaby game.">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1e293b;--pane:rgba(255,255,255,.9);--line:rgba(0,0,0,.14);--acc:#6366f1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#e2e8f0;--pane:rgba(15,23,42,.9);--line:rgba(255,255,255,.2);color-scheme:dark}}
+:root[data-theme=dark]{--ink:#e2e8f0;--pane:rgba(15,23,42,.9);--line:rgba(255,255,255,.2);color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;background:#0f172a;font-family:'Zen Maru Gothic',sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.pill{background:var(--pane);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+#msg{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);max-width:90%;text-align:center;font-size:1.05rem;pointer-events:none}
+#msg:empty{display:none}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 110px);transform:translateX(-50%);opacity:0;pointer-events:none;background:#facc15;color:#422006;border-radius:14px;padding:8px 18px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#toast.s{animation:tt 3.2s ease}
+@keyframes tt{0%{opacity:0;transform:translate(-50%,10px)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.bar{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;gap:8px}
+.bar button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--pane);font-size:20px;cursor:pointer;color:var(--ink)}
+.bar button.off{opacity:.45}
+#hud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:12px;align-items:center;pointer-events:none;font-size:.95rem}
+#bar{width:90px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:inline-block;vertical-align:middle}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#818cf8,#c084fc)}
+#pn,#st{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.55);z-index:9}
+#st{display:flex;flex-direction:column;gap:14px;background:rgba(2,6,23,.7);color:#e2e8f0;text-align:center}
+.card{background:var(--pane);border:1px solid var(--line);border-radius:20px;padding:18px;max-width:420px;width:88%;max-height:80%;overflow:auto}
+.card h3{margin:0 0 10px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.it{border:1px solid var(--line);border-radius:12px;padding:8px;font-size:.85rem}.it b{display:block;font-size:1.5rem}
+.btn{border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 1rem inherit;font-family:inherit;padding:12px 28px;cursor:pointer;margin:4px}
+#st h1{margin:0;font-size:1.8rem}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="msg" class="pill"></div><div id="toast"></div>
+<div class="bar"><button id="bs" title="サウンド">🔊</button><button id="bv" class="off" title="声でカウント">🗣</button><button id="bt" title="スリープタイマー">⏲</button><button id="bd" title="ずかん">📖</button></div>
+<div id="hud"><span class="pill">🐑 <span id="n">0</span></span><span class="pill">ねむけ <span id="bar"><i></i></span></span></div>
+<div id="pn"></div>
+<div id="st"><h1>🐑 ひつじを数えよう</h1><div>イヤホンで、音を小さめにどうぞ</div><button class="btn" id="go">はじめる</button></div>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),R=Math.random,pick=a=>a[R()*a.length|0],cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+let W,H,S,GY,AY,stars=[],flw=[],ff=[];
+function rs(){const D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;g.setTransform(D,0,0,D,0,0);S=cl(W/760,.6,1.4);GY=H*.66;AY=GY+H*.11;
+stars=Array.from({length:Math.floor(W*GY/3500)},()=>({x:R()*W,y:R()*GY,r:R()*1.5+.4,p:R()*6}));
+flw=Array.from({length:Math.floor(W/22)},()=>({x:R()*W,y:GY+H*.05+R()*H*.28,c:pick(['#fde68a','#fbcfe8','#fff','#c4b5fd']),p:R()*6}));
+ff=Array.from({length:26},()=>({x:R()*W,y:GY-20+R()*H*.35,p:R()*6,s:.2+R()*.4}))}
+addEventListener('resize',rs);
+/* ---- save ---- */
+let sv={tot:0,seen:{},n:{}};try{sv=Object.assign(sv,JSON.parse(localStorage.getItem('hitsuji')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('hitsuji',JSON.stringify(sv))}catch(e){}};
+const DEX={sheep:['🐑','ひつじ'],gold:['✨','きんのひつじ'],moon:['🌙','つきひつじ(夜だけ)'],pig:['🐷','ぶた'],cow:['🐮','うし'],horse:['🐴','うま'],king:['👑','キングシープ'],sup:['🌟','スプリームシープ'],walk:['🚶','くぐりひつじ'],stum:['💫','どてひつじ'],uncle:['🔧','おじさん']};
+/* ---- audio ---- */
+let A=null,mst,NB,on=true,voice=false,fade=1;
+function ia(){if(A)return;try{A=new(window.AudioContext||window.webkitAudioContext)();mst=A.createGain();mst.gain.value=.8;mst.connect(A.destination);
+[110,164.81,220,277.18,329.63].forEach((f,i)=>{const o=A.createOscillator(),n=A.createGain(),l=A.createOscillator(),lg=A.createGain();o.frequency.value=f;n.gain.value=.016;l.frequency.value=.05+i*.03;lg.gain.value=.011;l.connect(lg).connect(n.gain);o.connect(n).connect(mst);o.start();l.start()});
+NB=A.createBuffer(1,A.sampleRate*2,A.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;
+const s=A.createBufferSource();s.buffer=NB;s.loop=true;const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=380;const n=A.createGain();n.gain.value=.04;const l=A.createOscillator(),lg=A.createGain();l.frequency.value=.08;lg.gain.value=.03;l.connect(lg).connect(n.gain);s.connect(f).connect(n).connect(mst);s.start();l.start()}catch(e){A=null}}
+function tone(f,d,ty='sine',v=.1,w=0,sl=0){if(!A||!on)return;const t=A.currentTime+w,o=A.createOscillator(),n=A.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(sl)o.frequency.exponentialRampToValueAtTime(f*sl,t+d);n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(v,t+.01);n.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(n).connect(mst);o.start(t);o.stop(t+d+.05)}
+function nz(d,v,fq,w=0){if(!A||!on)return;const t=A.currentTime+w,s=A.createBufferSource();s.buffer=NB;const f=A.createBiquadFilter();f.type='bandpass';f.frequency.value=fq;const n=A.createGain();n.gain.setValueAtTime(v,t);n.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f).connect(n).connect(mst);s.start(t,R());s.stop(t+d)}
+function bleat(p=1){if(!A||!on)return;const t=A.currentTime,o=A.createOscillator(),f=A.createBiquadFilter(),n=A.createGain(),l=A.createOscillator(),lg=A.createGain();o.type='sawtooth';o.frequency.setValueAtTime(300*p,t);o.frequency.linearRampToValueAtTime(240*p,t+.6);l.frequency.value=28;lg.gain.value=18;l.connect(lg).connect(o.frequency);f.type='bandpass';f.frequency.value=900;f.Q.value=3;n.gain.setValueAtTime(0,t);n.gain.linearRampToValueAtTime(.04,t+.05);n.gain.linearRampToValueAtTime(0,t+.6);o.connect(f).connect(n).connect(mst);o.start(t);l.start(t);o.stop(t+.65);l.stop(t+.65)}
+const chime=()=>[784,988,1319,1568].forEach((f,i)=>tone(f,1.2,'triangle',.07,i*.12));
+function say(s){if(!voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='ja-JP';u.rate=.7;u.pitch=.8;u.volume=.5;speechSynthesis.speak(u)}catch(e){}}
+/* ---- state ---- */
+let env=.3,lv=0,fh=90,sheepN=0,drow=0,acc=-5500,started=false,asleep=false,sleepAt=0,sleepLen=0,nNote=0,nCr=0,mi=0,uT=null,U=null;
+const FH=[90,135,200],AN=[],P=[],SS=[];
+const PL={t:[[120,120,190],[90,170,240],[90,60,130],[8,12,30]],b:[[253,186,116],[200,230,250],[251,146,90],[30,41,80]],h1:[[110,170,130],[120,200,150],[130,90,100],[22,40,60]],h2:[[90,170,100],[90,190,110],[120,70,60],[16,36,40]],gr:[[60,150,80],[50,170,80],[100,70,40],[10,38,28]]};
+function pal(k){const s=env*4,i=s|0,f=s-i,q=f*f*(3-2*f),a=PL[k][i],b=PL[k][(i+1)%4];return a.map((v,j)=>v+(b[j]-v)*q)}
+const rgb=a=>`rgb(${a.map(Math.round)})`;
+const clouds=Array.from({length:6},()=>({x:R()*1200,y:R()*.3,s:.6+R(),v:.008+R()*.012}));
+/* ---- ui ---- */
+let mt;const setMsg=t=>{$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',7000)};
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('s');void e.offsetWidth;e.classList.add('s')}
+function disc(k){sv.n[k]=(sv.n[k]||0)+1;if(!sv.seen[k]){sv.seen[k]=1;toast('📖 ずかん登録：'+DEX[k][1]);chime()}save()}
+function panel(h){const p=$('pn');p.innerHTML='<div class=card>'+h+'</div>';p.style.display='flex'}
+$('pn').onclick=e=>{if(e.target.id==='pn')e.target.style.display='none'};
+$('bs').onclick=()=>{on=!on;$('bs').textContent=on?'🔊':'🔇';$('bs').classList.toggle('off',!on)};
+$('bv').onclick=()=>{voice=!voice;$('bv').classList.toggle('off',!voice);if(!voice&&window.speechSynthesis)speechSynthesis.cancel()};
+$('bd').onclick=()=>panel('<h3>📖 ひつじずかん</h3><div class=grid>'+Object.keys(DEX).map(k=>sv.seen[k]?`<div class=it><b>${DEX[k][0]}</b>${DEX[k][1]}<br>×${sv.n[k]}</div>`:'<div class=it><b>❓</b>???</div>').join('')+`</div><p>これまでに数えた数：${sv.tot}</p>`);
+$('bt').onclick=()=>panel('<h3>⏲ スリープタイマー</h3><div>時間になると音と画面がゆっくり消えます</div>'+[10,20,30,60].map(m=>`<button class=btn onclick="setT(${m})">${m}分</button>`).join('')+'<button class=btn style="background:#64748b" onclick="setT(0)">なし</button>');
+window.setT=m=>{sleepAt=m?performance.now()+m*60000:0;sleepLen=m;asleep=false;$('pn').style.display='none';if(m)toast('⏲ '+m+'分でおやすみします')};
+$('go').onclick=()=>{ia();$('st').style.display='none';started=true;acc=5500;try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}};
+/* ---- text ---- */
+const SP=[n=>`ひつじが ${n} ひき`,n=>`ひつじが ${n} 匹`,n=>`ひちゅじが ${n} ひき`,n=>`ひふじが ${n} ひき`,n=>`羊が ${n} ひき`,n=>`羊が ${n} 匹`,n=>`ひつじ... ${n}ひき...`,n=>`${n}... ふわぁ...`];
+const SM=["だんだんまぶたが重くなってきました...","心地よい風が、心を穏やかにします...","ゆっくり、深呼吸を繰り返しましょう...","思考が静かに溶けていきます...","おふとんの中があたたかくなってきます...","からだが、ふわっと軽くなります...","そのまま, 眠りの世界へ..."];
+const ZZ={sheep:'z',walk:'トコトコ'};
+function bub(a,t){a.bub={t,s:performance.now()}}
+/* ---- spawn ---- */
+function spawn(){const night=nightF()>.5;let k='sheep',dur=7500+R()*3000,jh=[115,170,240][lv]+R()*35;
+const stR=[.01,.03,.2][lv],js=.35+(R()-.5)*.06;
+const a={k,x:-200,p:0,dur,jh:jh*S,js,je:js+.24,ph:0,off:0,rot:0,sc:S,mode:'walk',n:0};
+const r=R();
+if(r<.002)a.k='sup';else if(r<.012)a.k='king';else if(R()<stR)a.stum=1;else if(R()<.02)a.walk=1;
+if(a.k==='sup'){a.sc=S*4.6;a.dur=14000}else if(a.k==='king'){a.sc=S*2.9;a.dur=11000}
+else if(a.walk){a.dur=10000}
+else if(!a.stum){const q=R();if(q<.03)a.k='horse';else if(q<.06)a.k='cow';else if(q<.09)a.k='pig';else if(night&&q<.2)a.k='moon';else if(q<.26)a.k='gold'}
+AN.push(a)}
+const nightF=()=>cl(.3-Math.sin(2*Math.PI*(env-.125)),0,1);
+function emit(x,y,n,c,sp=.15){for(let i=0;i<n;i++)P.push({x,y,vx:(R()-.5)*sp*2,vy:-R()*sp*1.5-.02,l:700+R()*500,m:1200,c,s:2+R()*3})}
+function count(a,now){a.cnt=1;const k=a.k;
+if(k==='sup'||k==='king'){bub(a,k==='sup'?'スプリームシープあらわる...！':pick(['キングシープあらわる...！','ものすごく おおきい...','1000ぴき分のねむけ...']));setMsg(k==='sup'?'「……ゴゴゴゴ…（究極の超巨大羊が現れた…!）」':'「……ゴゴゴ…（伝説の巨大羊が現れた！）」');tone(98,3.5,'sine',.14,0,.6);tone(147,3,'triangle',.06);chime();emit(a.x,AY-a.off-80*a.sc,24,'#facc15',.25);disc(k);return}
+if(a.stum){bub(a,pick(['いてっ...','つまずいちゃった...','どてっ...','柵が高すぎるよ...！']));setMsg('「いてっ…！柵が高くてつまずいてしまった…」');nz(.2,.15,200);tone(160,.3,'sine',.1,0,.5);disc('stum');return}
+if(a.walk){bub(a,pick(['くぐり抜けちゃお...','下を歩いたほうが楽ちん♪','よいしょ、よいしょ...','ジャンプしなくていっか']));setMsg('「…あれ？柵の下をくぐっていっちゃった…」');disc('walk')}
+const o={horse:['うま','ヒヒーン'],cow:['うし','モー'],pig:['ぶた','ブヒ']}[k];
+if(o){a.n=(sv['c'+k]=(sv['c'+k]||0)+1);bub(a,pick([`${o[0]}が ${a.n} ${k==='pig'?'ひき':'とう'}`,`${o[0]}... ${a.n}${k==='pig'?'ひき':'とう'}...`]));tone(k==='horse'?500:k==='pig'?220:140,.4,'sawtooth',.03,0,.8);say(`${o[0]}が ${a.n}`);disc(k);return}
+sheepN++;sv.tot++;if(!a.walk)bub(a,pick(SP)(sheepN));if(k==='gold'||k==='moon'){toast(k==='gold'?'✨ きんのひつじ！':'🌙 つきひつじ！');emit(a.x,AY-a.off-60*a.sc,18,k==='gold'?'#fde047':'#a5b4fc',.2)}
+disc(k==='gold'||k==='moon'?k:a.walk?'walk':'sheep');if(a.walk)sv.n.sheep=(sv.n.sheep||0);
+if(R()<.5)bleat(.85+R()*.5);say(`ひつじが ${sheepN} ひき`);
+$('n').textContent=sheepN;drow=Math.min(1,sheepN/60);$('bar').firstChild.style.width=drow*100+'%';
+if(sheepN%5===0&&!a.walk)setMsg(SM[(sheepN/5-1)%SM.length]);
+if(sheepN%25===0)setMsg(`${sheepN}ひき達成！ すこしずつ、眠くなってきましたね...`)}
+/* ---- input ---- */
+cv.addEventListener('pointerdown',e=>{if(!started)return;ia();if(A&&A.state==='suspended')A.resume();if(asleep||sleepAt&&fade<1){asleep=false;sleepAt=0;fade=1;return}
+const x=e.clientX,y=e.clientY;
+for(let i=AN.length-1;i>=0;i--){const a=AN[i];if(a.mode!=='walk')continue;const hw=45*a.sc,top=AY-a.off-75*a.sc;if(Math.abs(x-a.x)<hw&&y>top&&y<AY-a.off+10){
+if(R()<.5){a.mode='fly';a.ft=0;setMsg(a.k==='sup'?'「モデーーーーーーッ！？（超巨大羊が空へ飛び立った!）」':a.k==='king'?'「モデーーッ！？（巨大羊が空へ飛び立った！）」':'「メェッ！？（空へ飛び立った!）」');tone(300,.6,'sine',.08,0,4);emit(a.x,AY-a.off-40,14,'#fff',.3)}
+else{a.mode='dash';setMsg('「メェッ！ダッシュ！」');nz(.5,.12,1500)}return}}
+const fx=W/2,fhh=fh*S;if(Math.abs(x-fx)<90*S&&y>AY-fhh-20&&y<AY+10){lv=Math.min(2,lv+1);nz(.15,.2,300);tone(180,.2,'square',.04);clearTimeout(uT);if(lv>0)uT=setTimeout(callU,10000);return}
+spawn()});
+function callU(){if(lv===0)return;U={x:W+150,tx:W*.62,st:'in',t:0}}
+/* ---- update ---- */
+function upd(dt,now){env=(env+dt/150000)%1;const nf=nightF();
+clouds.forEach(c=>{c.x+=c.v*dt*S;if(c.x>W+200)c.x=-200});
+fh+=(FH[lv]-fh)*Math.min(1,dt/120);
+if(started&&!asleep){acc+=dt;if(acc>=6000+drow*5000){acc=0;spawn()}}
+AN.forEach(a=>{if(a.mode==='fly'){a.ft+=dt;const p=a.ft/600;a.rot=p*12.5;a.off=Math.sin(Math.min(p,1)*1.57)*350;a.x+=dt*.13;if(p>=1)a.dead=1;return}
+if(a.mode==='dash'){a.x+=dt*.9;a.ph+=dt*.04;a.off=Math.abs(Math.sin(a.ph*3))*8;a.rot=0;if(a.x>W+250)a.dead=1;return}
+a.p=Math.min(1,a.p+dt/(a.dur*(1+drow*.3)));a.x=-200+(W+400)*a.p;a.ph+=dt*.012*(1-drow*.3);let off=0,rot=Math.sin(a.p*Math.PI*12)*3;
+if(a.walk){if(a.p>=a.js&&a.p<=a.je){off=-6}}
+else if(a.p>=a.js&&a.p<=a.je){const j=(a.p-a.js)/(a.je-a.js);off=Math.sin(j*Math.PI)*a.jh;rot=(j-.5)*40;
+if(!a.js1){a.js1=1;tone(320,.25,'sine',.05,0,2.2)}}
+else if(a.js1&&!a.ld&&a.p>a.je){a.ld=1;tone(110,.18,'sine',.06,0,.5);emit(a.x,AY,6,'#d6c7a1',.1)}
+if(a.stum&&a.p>=.45&&a.p<=.6){const s=(a.p-.45)/.15;rot+=s<.4?-45*s/.4:s<.7?-45:-45*(1-(s-.7)/.3)}
+a.off=off;a.rot=rot;
+if(!a.cnt&&a.p>=(a.walk?.5:a.stum?.5:a.js+.12))count(a,now);
+if(a.p>=1)a.dead=1});
+for(let i=AN.length-1;i>=0;i--)if(AN[i].dead)AN.splice(i,1);
+for(let i=P.length-1;i>=0;i--){const p=P[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.0002*dt;p.l-=dt;if(p.l<=0)P.splice(i,1)}
+if(U){if(U.st==='in'){U.x-=dt*(W+150-U.tx)/3000;if(U.x<=U.tx){U.st='work';U.t=now;lv=0;setMsg('「'+pick(['もー、高さを変えないでよ…','こらこら、勝手に高くしないで！','やれやれ、また直さなくちゃ…','トントンカンカン…ったくもう！'])+'」');disc('uncle');[0,.25,.5,.9,1.15].forEach(w=>{nz(.08,.3,700,w);tone(220,.1,'square',.03,w)})}}
+else if(U.st==='work'){if(now-U.t>2200)U.st='out'}
+else{U.x+=dt*(W+200-U.tx)/2500;if(U.x>W+200)U=null}}
+if(A){mst.gain.setTargetAtTime(on?.8*fade:0,A.currentTime,.1);const t=A.currentTime;
+if(t>nNote&&started&&!asleep){const sc=[392,440,523,587,659,784,880,1046];mi=cl(mi+(R()*3|0)-1,0,7);tone(sc[mi],2.4,'triangle',.045);if(R()<.35)tone(sc[mi]/2,2.4,'sine',.03);nNote=t+1.5+drow*2+R()*.6}
+if(nf>.5&&t>nCr&&on){for(let i=0;i<3;i++)tone(4300,.05,'sine',.006*nf,i*.09);nCr=t+1.5+R()*2.5}}
+if(nf>.6&&R()<.0008*dt/16)SS.push({x:R()*W*.8+W*.1,y:R()*GY*.4,l:0});
+if(sleepAt&&!asleep){const left=sleepAt-now;fade=cl(left/30000,0,1);if(left<=0){asleep=true;setMsg('おやすみなさい 🌙')}}}
+/* ---- draw helpers ---- */
+const E=(x,y,a,b,c,r=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()};
+function legs(xs,len,w,c,bob){g.fillStyle=c;xs.forEach((x,i)=>{const l=(i%2?1:-1)*bob;g.fillRect(x-w/2,-len-Math.max(0,l),w,len+Math.max(0,l))})}
+function drawA(a,bob){const k=a.k;
+if(k==='pig'){legs([-18,-8,10,20],14,6,'#db2777',bob);E(0,-30,30,22,'#f9a8d4');E(-29,-36,5,5,'#f472b6');E(32,-32,12,11,'#f9a8d4');E(41,-30,5,4,'#fb7185');E(27,-43,5,6,'#ec4899',.5);E(35,-36,1.5,1.5,'#831843')}
+else if(k==='cow'){legs([-20,-9,10,21],16,6,'#1e293b',bob);E(0,-34,32,22,'#fff');E(-10,-40,8,6,'#1e293b');E(10,-28,7,6,'#1e293b');E(34,-38,11,10,'#fff');E(42,-35,6,5,'#f9a8d4');E(29,-50,2.5,5,'#cbd5e1');E(38,-50,2.5,5,'#cbd5e1');E(27,-44,5,3,'#1e293b',.5);E(37,-41,1.6,1.6,'#1e293b')}
+else if(k==='horse'){legs([-22,-12,12,22],28,5,'#78350f',bob);E(0,-44,32,16,'#b45309');g.fillStyle='#b45309';g.beginPath();g.moveTo(20,-50);g.lineTo(32,-82);g.lineTo(44,-78);g.lineTo(32,-42);g.fill();E(44,-78,12,7,'#b45309',.4);g.fillStyle='#451a03';g.beginPath();g.moveTo(26,-52);g.lineTo(30,-84);g.lineTo(34,-82);g.lineTo(32,-52);g.fill();g.beginPath();g.moveTo(-30,-50);g.quadraticCurveTo(-48,-40,-38,-20);g.lineTo(-32,-24);g.quadraticCurveTo(-40,-40,-28,-44);g.fill();E(47,-80,1.5,1.5,'#111')}
+else{const kk=k==='king'||k==='sup',c=k==='gold'?'#fde68a':k==='moon'?'#c7d2fe':k==='sup'?'#fff':k==='king'?'#eef2f6':'#f8fafc',hc=k==='gold'?'#92400e':k==='moon'?'#3730a3':'#334155';
+if(k==='gold'||k==='moon'||kk){g.shadowColor=k==='moon'?'#818cf8':'#facc15';g.shadowBlur=k==='sup'?30:18}
+legs([-20,-9,9,20],18,6,hc,bob);[[-20,-36,15],[0,-42,17],[20,-36,15],[-12,-26,14],[10,-26,14],[0,-32,17]].forEach(p=>E(p[0],p[1],p[2],p[2],c));g.shadowBlur=0;
+E(31,-36,10,9,hc);E(24,-44,4,7,hc,.5);E(34,-39,1.6,1.6,'#fff');
+if(kk){g.fillStyle='#facc15';g.strokeStyle='#ca8a04';g.beginPath();g.moveTo(22,-45);g.lineTo(25,-56);g.lineTo(29,-50);g.lineTo(33,-58);g.lineTo(37,-50);g.lineTo(41,-56);g.lineTo(42,-45);g.closePath();g.fill();g.stroke();E(26,-55,1.8,1.8,'#ef4444');E(33,-57,1.8,1.8,'#3b82f6');E(40,-55,1.8,1.8,'#10b981')}}}
+function drawU(u,now){const mv=u.st!=='work';g.save();g.translate(u.x,AY-(mv?Math.abs(Math.sin(now/110))*4:0));g.scale(u.st==='in'?-S*1.1:S*1.1,S*1.1);
+g.fillStyle='#1e293b';g.fillRect(-9,-24,7,24);g.fillRect(2,-24,7,24);g.fillStyle='#334155';g.fillRect(-13,-62,26,40);g.fillStyle='#94a3b8';g.fillRect(-8,-62,16,10);E(0,-74,12,12,'#fde68a');g.fillStyle='#475569';g.beginPath();g.moveTo(-14,-77);g.quadraticCurveTo(0,-92,14,-77);g.lineTo(12,-72);g.quadraticCurveTo(0,-80,-12,-72);g.fill();
+g.save();g.translate(12,-48);g.rotate(u.st==='work'?Math.sin(now/60)*.7-.3:.2);g.font='22px sans-serif';g.fillText('🔧',-4,0);g.restore();g.restore()}
+function bubble(a,now){const b=a.bub;if(!b)return;const e=now-b.s;if(e>2200){a.bub=null;return}
+const al=e<150?e/150:e>1900?(2200-e)/300:1,fs=Math.round(15*Math.max(1,Math.sqrt(a.sc/S))*S**.4),bx=a.x+20*a.sc,by=AY-a.off-80*a.sc-e*.01-8;
+g.font=`700 ${fs}px "Zen Maru Gothic",sans-serif`;const w=g.measureText(b.t).width+28;g.globalAlpha=al;g.fillStyle='#fff';g.strokeStyle='#e2e8f0';g.lineWidth=2;g.beginPath();g.roundRect(bx-w/2,by-fs-12,w,fs+18,14);g.fill();g.stroke();g.beginPath();g.moveTo(bx-6,by+5);g.lineTo(bx+6,by+5);g.lineTo(bx,by+13);g.fill();g.fillStyle='#0f172a';g.textAlign='center';g.fillText(b.t,bx,by-fs/2+2);g.textAlign='left';g.globalAlpha=1}
+/* ---- draw ---- */
+function draw(now){const nf=nightF(),T=now/1000;
+let gr=g.createLinearGradient(0,0,0,GY);gr.addColorStop(0,rgb(pal('t')));gr.addColorStop(1,rgb(pal('b')));g.fillStyle=gr;g.fillRect(0,0,W,H);
+if(nf>0)stars.forEach(s=>{g.globalAlpha=nf*(.5+.5*Math.sin(T*1.5+s.p));g.fillStyle='#fff';g.beginPath();g.arc(s.x,s.y,s.r,0,7);g.fill()});g.globalAlpha=1;
+for(let i=SS.length-1;i>=0;i--){const s=SS[i];s.l+=.02;g.strokeStyle=`rgba(255,255,255,${1-s.l})`;g.lineWidth=2;g.beginPath();g.moveTo(s.x+s.l*160,s.y+s.l*80);g.lineTo(s.x+s.l*160-50,s.y+s.l*80-25);g.stroke();if(s.l>=1)SS.splice(i,1)}
+const body=(p,moon)=>{const x=W*(.1+.8*p),y=GY*.95-Math.sin(p*Math.PI)*H*.5,al=Math.sin(p*Math.PI)**.4,r=(moon?30:38)*S;g.globalAlpha=al;const rg=g.createRadialGradient(x,y,r*.5,x,y,r*3);rg.addColorStop(0,moon?'rgba(199,210,254,.5)':'rgba(255,230,150,.6)');rg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rg;g.fillRect(x-r*3,y-r*3,r*6,r*6);E(x,y,r,r,moon?'#e0e7ff':'#fde68a');if(moon){E(x-8,y-5,6,6,'#c7d2fe');E(x+9,y+8,4,4,'#c7d2fe')}g.globalAlpha=1};
+let p=(env-.125)/.5;if(p>=0&&p<=1)body(p,0);p=((env-.625+1)%1)/.5;if(p>=0&&p<=1)body(p,1);
+clouds.forEach(c=>{const y=c.y*GY,s=c.s*S;g.fillStyle=`rgba(${255-nf*120},${255-nf*110},${255-nf*60},${.85-nf*.45})`;E(c.x,y+30,60*s,16*s,g.fillStyle);E(c.x-30*s,y+34,35*s,12*s,g.fillStyle);E(c.x+32*s,y+36,38*s,12*s,g.fillStyle);E(c.x,y+22,34*s,16*s,g.fillStyle)});
+const hill=(y0,a,f,ph,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);for(let x=0;x<=W;x+=10)g.lineTo(x,y0-a*Math.sin(x*f+ph)-a*.4*Math.sin(x*f*2.3+ph*2));g.lineTo(W,H);g.fill()};
+hill(GY-26*S,30*S,.004,1,rgb(pal('h1')));hill(GY-4*S,18*S,.007,3,rgb(pal('h2')));
+const g1=pal('gr');gr=g.createLinearGradient(0,GY,0,H);gr.addColorStop(0,rgb(g1));gr.addColorStop(1,rgb(g1.map(v=>v*.65)));g.fillStyle=gr;g.fillRect(0,GY+6*S,W,H);
+flw.forEach(f=>{const sw=Math.sin(T*1.4+f.p)*3;g.strokeStyle='rgba(20,90,40,.7)';g.lineWidth=1.5;g.beginPath();g.moveTo(f.x,f.y+9);g.lineTo(f.x+sw,f.y);g.stroke();E(f.x+sw,f.y,3*S,3*S,f.c)});
+/* fence */
+const fx=W/2,h=fh*S,wd=nf*.6,wc=`rgb(${180-wd*110},${83-wd*40},${9+wd*10})`;
+g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.ellipse(fx,AY+4,90*S,9*S,0,0,7);g.fill();
+g.strokeStyle='#451a03';g.lineWidth=1.5;g.fillStyle=wc;[-62,0,62].forEach(o=>{g.beginPath();g.roundRect(fx+o*S-8*S,AY-h,16*S,h,4);g.fill();g.stroke()});
+[.7,.3].forEach(r=>{g.fillStyle=`rgb(${146-wd*80},${64-wd*30},${14})`;g.beginPath();g.roundRect(fx-76*S,AY-h*r-6*S,152*S,12*S,3);g.fill();g.stroke()});
+/* animals */
+AN.forEach(a=>{g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(a.x,AY+2,32*a.sc*(1-a.off/600),6*a.sc,0,0,7);g.fill();
+g.save();g.translate(a.x,AY-a.off-30*a.sc);g.rotate(a.rot*Math.PI/180);g.translate(0,30*a.sc);g.scale(a.sc,a.sc);drawA(a,a.mode==='walk'&&!a.walk?Math.sin(a.ph)*3:Math.sin(a.ph*2)*4);g.restore();
+if(!a.cnt&&a.k==='sheep'&&a.p<.9&&!a.walk&&a.p>.2&&R()<.0006)P.push({x:a.x+30*a.sc,y:AY-80*a.sc,vx:.02,vy:-.04,l:2000,m:2000,c:'z',s:14})});
+if(U)drawU(U,now);
+AN.forEach(a=>bubble(a,now));
+P.forEach(p=>{g.globalAlpha=cl(p.l/p.m,0,1);if(p.c==='z'){g.fillStyle='#fff';g.font=`700 ${p.s}px sans-serif`;g.fillText('z',p.x,p.y)}else{g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill()}});g.globalAlpha=1;
+if(nf>.2)ff.forEach(f=>{const x=f.x+Math.sin(T*f.s+f.p)*30,y=f.y+Math.cos(T*f.s*1.3+f.p)*18,al=nf*(.4+.6*Math.sin(T*2+f.p)**2);const rg=g.createRadialGradient(x,y,0,x,y,10);rg.addColorStop(0,`rgba(253,246,150,${al})`);rg.addColorStop(1,'rgba(253,246,150,0)');g.fillStyle=rg;g.fillRect(x-10,y-10,20,20)});
+g.fillStyle=`rgba(5,10,40,${nf*.22})`;g.fillRect(0,0,W,H);
+const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,20,0)');v.addColorStop(1,`rgba(0,0,20,${.18+drow*.4})`);g.fillStyle=v;g.fillRect(0,0,W,H);
+if(sleepAt&&fade<1){g.fillStyle=`rgba(0,0,0,${(1-fade)*.92})`;g.fillRect(0,0,W,H)}}
+let last=performance.now();rs();
+function loop(now){const dt=Math.min(50,now-last);last=now;upd(dt,now);draw(now);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
